@@ -164,6 +164,8 @@ medidas_complexo_medio = utils_d.medir_intervalos_no_complexo_medio(
     canais_item_b,
     frequencia_nova,
     amostras_antes,
+    inicio_janela_ruido_ms=250,
+    fim_janela_ruido_ms=200,
 )
 rr_medio_ms = np.mean(np.diff(picos_detectados)) * 1000 / frequencia_nova
 qtcs_complexo_medio = utils_d.calcular_qtc(

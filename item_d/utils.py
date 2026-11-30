@@ -69,8 +69,8 @@ def detectar_limites_qrs(
     frequencia_amostragem,
     atividade=None,
     janela_suavizacao_ms=10,
-    inicio_janela_ruido_ms=250,
-    fim_janela_ruido_ms=120,
+    inicio_janela_ruido_ms=400,
+    fim_janela_ruido_ms=300,
     busca_antes_r_ms=120,
     busca_depois_r_ms=160,
     fator_desvio_ruido=4,
@@ -95,9 +95,9 @@ def detectar_limites_qrs(
         janela_suavizacao_ms: Duração da média móvel aplicada à magnitude da
             derivada quando ``atividade`` não é fornecida. Padrão: 10 ms.
         inicio_janela_ruido_ms: Quanto antes de R começa a janela de ruído.
-            Padrão: 250 ms.
+            Padrão: 400 ms.
         fim_janela_ruido_ms: Quanto antes de R termina a janela de ruído.
-            Padrão: 120 ms.
+            Padrão: 300 ms.
         busca_antes_r_ms: Extensão da busca antes do pico R. Padrão: 120 ms.
         busca_depois_r_ms: Extensão da busca depois do pico R. Padrão: 160 ms.
         fator_desvio_ruido: Número de desvios robustos acima da mediana do
@@ -368,8 +368,8 @@ def detectar_fim_onda_t_por_derivada(
     proximo_pico_r,
     frequencia_amostragem,
     derivada_suave=None,
-    inicio_janela_ruido_ms=250,
-    fim_janela_ruido_ms=120,
+    inicio_janela_ruido_ms=400,
+    fim_janela_ruido_ms=300,
     inicio_busca_apos_qrs_ms=40,
     fim_busca_apos_r_ms=600,
     margem_proximo_r_ms=100,
@@ -399,9 +399,9 @@ def detectar_fim_onda_t_por_derivada(
         derivada_suave: Derivada já suavizada do sinal. Quando omitida, ela é
             calculada a partir de ``sinal_filtrado``.
         inicio_janela_ruido_ms: Distância de R até o início da janela de ruído.
-            Padrão: 250 ms.
+            Padrão: 400 ms.
         fim_janela_ruido_ms: Distância de R até o fim da janela de ruído.
-            Padrão: 120 ms.
+            Padrão: 300 ms.
         inicio_busca_apos_qrs_ms: Intervalo de proteção após o fim do QRS antes
             de iniciar a procura por T. Padrão: 40 ms.
         fim_busca_apos_r_ms: Limite máximo da busca após R. Padrão: 600 ms.
@@ -773,7 +773,16 @@ def calcular_qtc(qt_ms, rr_ms):
     )
 
 
-def medir_intervalos_qt(sinais, canais, picos_r, frequencia_amostragem):
+def medir_intervalos_qt(
+    sinais,
+    canais,
+    picos_r,
+    frequencia_amostragem,
+    janela_derivada_ms=8,
+    janela_atividade_qrs_ms=10,
+    duracao_minima_qrs_ms=40,
+    duracao_maxima_qrs_ms=200,
+):
     """Mede QRS, QT e QTc em cada batimento e canal de ECG.
 
     Os picos R são comuns aos três canais e os limites são estimados
@@ -787,6 +796,10 @@ def medir_intervalos_qt(sinais, canais, picos_r, frequencia_amostragem):
         canais: Nomes dos canais na mesma ordem das colunas de ``sinais``.
         picos_r: Índices crescentes dos picos R previamente detectados.
         frequencia_amostragem: Frequência de amostragem, em hertz.
+        janela_derivada_ms: Janela de suavização da derivada, em ms.
+        janela_atividade_qrs_ms: Janela de suavização da atividade do QRS, em ms.
+        duracao_minima_qrs_ms: Duração mínima aceita para o QRS, em ms.
+        duracao_maxima_qrs_ms: Duração máxima aceita para o QRS, em ms.
 
     Returns:
         DataFrame longo contendo os marcadores, intervalos e correções por
@@ -801,14 +814,14 @@ def medir_intervalos_qt(sinais, canais, picos_r, frequencia_amostragem):
     derivadas_suaves = [
         _suavizar_media_movel(
             np.gradient(filtrado) * frequencia_amostragem,
-            round(0.008 * frequencia_amostragem),
+            round(janela_derivada_ms / 1000 * frequencia_amostragem),
         )
         for filtrado in filtrados
     ]
     atividades_qrs = [
         _suavizar_media_movel(
             np.abs(np.gradient(filtrado) * frequencia_amostragem),
-            round(0.010 * frequencia_amostragem),
+            round(janela_atividade_qrs_ms / 1000 * frequencia_amostragem),
         )
         for filtrado in filtrados
     ]
@@ -835,7 +848,7 @@ def medir_intervalos_qt(sinais, canais, picos_r, frequencia_amostragem):
                 )
             qrs_ms = np.nan if inicio_qrs is None or fim_qrs is None else (fim_qrs - inicio_qrs) * 1000 / frequencia_amostragem
             qt_ms = np.nan if inicio_qrs is None or fim_t is None else (fim_t - inicio_qrs) * 1000 / frequencia_amostragem
-            if not np.isnan(qrs_ms) and not 40 <= qrs_ms <= 200:
+            if not np.isnan(qrs_ms) and not duracao_minima_qrs_ms <= qrs_ms <= duracao_maxima_qrs_ms:
                 qrs_ms = np.nan
                 qt_ms = np.nan
             registros.append(
@@ -856,7 +869,14 @@ def medir_intervalos_qt(sinais, canais, picos_r, frequencia_amostragem):
     return pd.concat([medidas.reset_index(drop=True), correcoes], axis=1)
 
 
-def medir_intervalos_no_complexo_medio(sinal_medio, canais, frequencia_amostragem, amostras_antes):
+def medir_intervalos_no_complexo_medio(
+    sinal_medio,
+    canais,
+    frequencia_amostragem,
+    amostras_antes,
+    inicio_janela_ruido_ms=250,
+    fim_janela_ruido_ms=200,
+):
     """Mede QRS e QT no complexo médio alinhado ao pico R.
 
     Args:
@@ -864,6 +884,8 @@ def medir_intervalos_no_complexo_medio(sinal_medio, canais, frequencia_amostrage
         canais: Nomes dos canais na mesma ordem de ``sinal_medio``.
         frequencia_amostragem: Frequência de amostragem, em hertz.
         amostras_antes: Quantidade de amostras entre o início da janela e R.
+        inicio_janela_ruido_ms: Início da janela de ruído antes de R, em ms.
+        fim_janela_ruido_ms: Fim da janela de ruído antes de R, em ms.
 
     Returns:
         DataFrame com os marcadores e intervalos do complexo médio por canal.
@@ -872,11 +894,23 @@ def medir_intervalos_no_complexo_medio(sinal_medio, canais, frequencia_amostrage
     registros = []
     for indice, canal in enumerate(canais):
         filtrado = filtrar_ecg_para_delineacao(sinal_medio[:, indice], frequencia_amostragem)
-        inicio_qrs, fim_qrs = detectar_limites_qrs(filtrado, pico_r, frequencia_amostragem)
+        inicio_qrs, fim_qrs = detectar_limites_qrs(
+            filtrado,
+            pico_r,
+            frequencia_amostragem,
+            inicio_janela_ruido_ms=inicio_janela_ruido_ms,
+            fim_janela_ruido_ms=fim_janela_ruido_ms,
+        )
         fim_t = None
         if inicio_qrs is not None and fim_qrs is not None:
             fim_t = detectar_fim_onda_t_por_derivada(
-                filtrado, pico_r, fim_qrs, None, frequencia_amostragem
+                filtrado,
+                pico_r,
+                fim_qrs,
+                None,
+                frequencia_amostragem,
+                inicio_janela_ruido_ms=inicio_janela_ruido_ms,
+                fim_janela_ruido_ms=fim_janela_ruido_ms,
             )
         registros.append(
             {
