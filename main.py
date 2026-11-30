@@ -124,6 +124,18 @@ print(f"Item c concluído: {len(intervalos_rr)} intervalos RR calculados.")
 # Item d: medir QRS, QT e QTc nos três canais e no complexo PQRST médio.
 diretorio_item_d = Path("item_d")
 diretorio_item_d.mkdir(parents=True, exist_ok=True)
+# Gera um exemplo intermediário de cada etapa da delineação no canal Y,
+# usando um batimento central para evitar as bordas do registro.
+indice_pico_diagnostico = len(picos_detectados) // 2
+sinal_y_filtrado_diagnostico = utils_d.filtrar_ecg_para_delineacao(
+    sinais_item_b[:, 1], frequencia_nova
+)
+utils_d.detectar_limites_qrs(
+    sinal_y_filtrado_diagnostico,
+    int(picos_detectados[indice_pico_diagnostico]),
+    frequencia_nova,
+    arquivo_diagnostico=diretorio_item_d / "etapas_deteccao_qrs.png",
+)
 medidas_qt = utils_d.medir_intervalos_qt(
     sinais_item_b,
     canais_item_b,

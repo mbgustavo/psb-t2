@@ -64,6 +64,8 @@ Foram reutilizados os picos R identificados no item b, comuns aos três canais. 
 
 O início e o fim de cada QRS foram delimitados pela magnitude da derivada temporal do sinal filtrado, suavizada por média móvel de 10 ms. O limiar de atividade combinou quatro desvios robustos acima do ruído medido entre 250 e 120 ms antes de R e 8% do máximo de atividade na janela de -120 a +160 ms em torno de R. O segmento de atividade conectado mais próximo de R foi adotado como QRS. Delineações cuja duração estivesse fora de 40 a 200 ms foram rejeitadas.
 
+Para tornar o procedimento inspecionável, também é gerado um gráfico diagnóstico para um batimento central do canal Y. O ECG filtrado e a magnitude da derivada antes e depois da suavização são exibidos incluindo a janela de ruído, com a janela de busca destacada. A máscara antes e depois do preenchimento de lacunas mostra o componente selecionado.
+
 O fim da onda T foi determinado pelo método do limiar da derivada. Após o fim do QRS, procurou-se o máximo da onda T entre 40 ms após o QRS e o menor dos limites de 600 ms após R ou 100 ms antes do próximo R. A polaridade foi inferida pelo maior desvio em relação à linha de base. A derivada, suavizada em 8 ms e orientada para a porção descendente de T, foi comparada a um limiar formado pelo ruído pré-QRS mais três desvios robustos, limitado inferiormente a 5% da maior inclinação da descida. O primeiro trecho de 20 ms continuamente abaixo desse limiar definiu o fim de T. O intervalo QT foi calculado entre o início de QRS e esse marcador.
 
 Para cada QT válido, empregou-se o RR precedente. Foram calculadas as correções de Bazett, QTc = QT / √RR; Fridericia, QTc = QT / ∛RR; e Framingham, QTc = QT + 0,154 × (1 - RR), usando segundos nas fórmulas. No complexo médio, foi utilizado o RR médio de 1021,04 ms para as três correções. O mesmo procedimento de delineação foi aplicado separadamente aos seus três canais.
@@ -81,6 +83,8 @@ As três correções produziram valores próximos porque o RR médio foi próxim
 O aumento observado nos intervalos QT e QTc dos complexos promediados, em comparação com as médias individuais dos batimentos, pode estar relacionado ao processo de promediação, que reduz a influência de ruídos e variações morfológicas entre os batimentos, tornando as transições das ondas P, QRS e T mais definidas. Essa alteração pode influenciar a identificação dos pontos de início e término das ondas, especialmente do término da onda T, resultando em intervalos QT ligeiramente maiores. O efeito foi consistente nos três canais, com aumentos de aproximadamente 18,51 ms no canal X, 16,35 ms no canal Y e 22,93 ms no canal Z. Portanto, embora a promediação favoreça a delineação ao melhorar a relação sinal-ruído, os resultados indicam que as medidas obtidas no complexo médio não são necessariamente equivalentes à média das medidas individuais.
 
 ![Intervalos QT e QTc de Bazett por batimento nos três canais](item_d/QT_e_QTc_por_batimento.png)
+
+![Etapas intermediárias da detecção dos limites QRS](item_d/etapas_deteccao_qrs.png)
 
 ## Item e
 

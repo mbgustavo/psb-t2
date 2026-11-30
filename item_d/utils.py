@@ -63,13 +63,28 @@ def _suavizar_media_movel(sinal, amostras_janela):
     return np.convolve(sinal, nucleo, mode="same")
 
 
-def detectar_limites_qrs(sinal_filtrado, pico_r, frequencia_amostragem, atividade=None):
+def detectar_limites_qrs(
+    sinal_filtrado,
+    pico_r,
+    frequencia_amostragem,
+    atividade=None,
+    janela_suavizacao_ms=10,
+    inicio_janela_ruido_ms=250,
+    fim_janela_ruido_ms=120,
+    busca_antes_r_ms=120,
+    busca_depois_r_ms=160,
+    fator_desvio_ruido=4,
+    fracao_pico_atividade=0.08,
+    janela_preenchimento_ms=12,
+    amostras_ruido_minimas=5,
+    arquivo_diagnostico=None,
+):
     """Delimita o início e o fim do QRS por limiar da derivada suavizada.
 
-    A atividade do QRS é a magnitude da derivada, suavizada em 10 ms. O
-    limiar combina o ruído observado antes do complexo com uma fração do pico
-    de atividade na janela de busca. O componente de atividade mais próximo
-    do pico R é adotado como QRS.
+    A função estima a atividade do QRS pela magnitude da derivada, suaviza
+    pequenas oscilações, mede o ruído antes do batimento e define um limiar
+    adaptativo. Dentro da janela ao redor de R, agrupa as amostras acima do
+    limiar e retorna o grupo mais próximo do pico R.
 
     Args:
         sinal_filtrado: ECG já filtrado para delineação.
@@ -77,50 +92,273 @@ def detectar_limites_qrs(sinal_filtrado, pico_r, frequencia_amostragem, atividad
         frequencia_amostragem: Frequência de amostragem, em hertz.
         atividade: Magnitude da derivada já suavizada. Quando omitida, ela é
             calculada a partir de ``sinal_filtrado``.
+        janela_suavizacao_ms: Duração da média móvel aplicada à magnitude da
+            derivada quando ``atividade`` não é fornecida. Padrão: 10 ms.
+        inicio_janela_ruido_ms: Quanto antes de R começa a janela de ruído.
+            Padrão: 250 ms.
+        fim_janela_ruido_ms: Quanto antes de R termina a janela de ruído.
+            Padrão: 120 ms.
+        busca_antes_r_ms: Extensão da busca antes do pico R. Padrão: 120 ms.
+        busca_depois_r_ms: Extensão da busca depois do pico R. Padrão: 160 ms.
+        fator_desvio_ruido: Número de desvios robustos acima da mediana do
+            ruído para compor o limiar adaptativo. Padrão: 4.
+        fracao_pico_atividade: Fração do máximo local da atividade que também
+            compõe o limiar. Padrão: 0,08.
+        janela_preenchimento_ms: Duração da janela para unir pequenas lacunas
+            entre amostras acima do limiar. Padrão: 12 ms.
+        amostras_ruido_minimas: Quantidade mínima de amostras para estimar o
+            ruído. Padrão: 5.
+        arquivo_diagnostico: Caminho opcional do PNG com as etapas da
+            detecção. Se ``None``, não gera gráfico.
 
     Returns:
         Tupla ``(inicio_qrs, fim_qrs)``; ambos os valores são ``None`` quando
         não é possível delimitar o complexo.
     """
+    # Registra o comprimento uma vez para limitar todas as janelas ao sinal.
     quantidade = len(sinal_filtrado)
+
+    # Converte a derivada em variação por segundo e mede sua magnitude. A
+    # suavização reduz cruzamentos isolados causados por ruído amostral.
+    derivada_bruta = np.gradient(sinal_filtrado) * frequencia_amostragem
+    atividade_bruta = np.abs(derivada_bruta)
     if atividade is None:
-        derivada = np.gradient(sinal_filtrado) * frequencia_amostragem
         atividade = _suavizar_media_movel(
-            np.abs(derivada), round(0.010 * frequencia_amostragem)
+            atividade_bruta,
+            round(janela_suavizacao_ms / 1000 * frequencia_amostragem),
         )
+
+    # Usa um trecho anterior ao complexo para estimar o nível de atividade de
+    # fundo, sem incluir o QRS que se deseja detectar.
     janela_ruido = slice(
-        max(0, pico_r - round(0.250 * frequencia_amostragem)),
-        min(quantidade, pico_r - round(0.120 * frequencia_amostragem))
+        max(0, pico_r - round(inicio_janela_ruido_ms / 1000 * frequencia_amostragem)),
+        min(quantidade, pico_r - round(fim_janela_ruido_ms / 1000 * frequencia_amostragem)),
     )
     ruido = atividade[janela_ruido]
-    if len(ruido) < 5:
+    # Sem amostras suficientes, a estimativa do ruído seria instável.
+    if len(ruido) < amostras_ruido_minimas:
         return None, None
 
-    inicio_busca = max(0, pico_r - round(0.120 * frequencia_amostragem))
-    fim_busca = min(quantidade, pico_r + round(0.160 * frequencia_amostragem))
+    # Limita a detecção à região onde se espera encontrar o QRS associado a R.
+    inicio_busca = max(0, pico_r - round(busca_antes_r_ms / 1000 * frequencia_amostragem))
+    fim_busca = min(quantidade, pico_r + round(busca_depois_r_ms / 1000 * frequencia_amostragem))
     atividade_local = atividade[inicio_busca:fim_busca]
     if len(atividade_local) == 0:
         return None, None
 
-    limiar_ruido = np.median(ruido) + 4 * _desvio_padrao_robusto(ruido)
-    limiar_pico = 0.08 * np.max(atividade_local)
+    # Combina um limiar relativo ao ruído de fundo com outro relativo à força
+    # do QRS local. O maior dos dois evita aceitar atividade fraca espúria.
+    limiar_ruido = np.median(ruido) + fator_desvio_ruido * _desvio_padrao_robusto(ruido)
+    limiar_pico = fracao_pico_atividade * np.max(atividade_local)
     limiar = max(limiar_ruido, limiar_pico)
     mascara = atividade_local >= limiar
+    mascara_acima_limiar = mascara.copy()
+
+    # Fecha lacunas curtas na máscara para que oscilações rápidas não dividam
+    # um mesmo QRS em vários segmentos.
     mascara = _suavizar_media_movel(
-        mascara.astype(float), round(0.012 * frequencia_amostragem)
+        mascara.astype(float),
+        round(janela_preenchimento_ms / 1000 * frequencia_amostragem),
     ) > 0
+    mascara_preenchida = mascara.copy()
+
+    # Rotula trechos contíguos acima do limiar; sem nenhum trecho, não há
+    # limites confiáveis a retornar.
     rotulos, quantidade_componentes = label(mascara)
     if quantidade_componentes == 0:
         return None, None
 
+    # O pico R pode não estar acima do limiar. Nesse caso, escolhe o segmento
+    # ativo cuja distância mínima até R seja menor.
     indice_local_r = int(np.clip(pico_r - inicio_busca, 0, len(mascara) - 1))
     componentes = []
     for componente in range(1, quantidade_componentes + 1):
         indices = np.flatnonzero(rotulos == componente)
-        distancia_r = 0 if indice_local_r in indices else np.min(np.abs(indices - indice_local_r))
+        distancia_r = (
+            0
+            if indice_local_r in indices
+            else np.min(np.abs(indices - indice_local_r))
+        )
         componentes.append((distancia_r, indices[0], indices[-1]))
     _, inicio_local, fim_local = min(componentes, key=lambda componente: componente[0])
-    return inicio_busca + inicio_local, inicio_busca + fim_local
+
+    # Converte os índices locais da janela para índices do sinal completo.
+    inicio_qrs = inicio_busca + inicio_local
+    fim_qrs = inicio_busca + fim_local
+
+    # A visualização é opcional para que o processamento completo não gere
+    # uma figura para cada batimento. Quando solicitada, mostra cada etapa.
+    if arquivo_diagnostico is not None:
+        _plotar_etapas_limites_qrs(
+            sinal_filtrado,
+            pico_r,
+            frequencia_amostragem,
+            atividade_bruta,
+            atividade,
+            inicio_busca,
+            fim_busca,
+            janela_ruido,
+            limiar_ruido,
+            limiar_pico,
+            limiar,
+            mascara_acima_limiar,
+            mascara_preenchida,
+            rotulos,
+            inicio_local,
+            fim_local,
+            arquivo_diagnostico,
+        )
+
+    return inicio_qrs, fim_qrs
+
+
+def _plotar_etapas_limites_qrs(
+    sinal_filtrado,
+    pico_r,
+    frequencia_amostragem,
+    atividade_bruta,
+    atividade,
+    inicio_busca,
+    fim_busca,
+    janela_ruido,
+    limiar_ruido,
+    limiar_pico,
+    limiar,
+    mascara_acima_limiar,
+    mascara_preenchida,
+    rotulos,
+    inicio_local,
+    fim_local,
+    arquivo,
+):
+    """Salva os sinais intermediários e os limites escolhidos para um QRS.
+
+    Args:
+        sinal_filtrado: ECG filtrado usado na delineação.
+        pico_r: Índice do pico R no sinal completo.
+        frequencia_amostragem: Frequência de amostragem, em hertz.
+        atividade_bruta: Magnitude da derivada antes da suavização.
+        atividade: Magnitude suavizada da derivada.
+        inicio_busca: Primeiro índice da janela local de busca.
+        fim_busca: Índice final exclusivo da janela local de busca.
+        janela_ruido: Fatia da atividade usada para estimar o ruído.
+        limiar_ruido: Componente de limiar calculado a partir do ruído.
+        limiar_pico: Componente de limiar proporcional ao pico local.
+        limiar: Limiar final, máximo entre ruído e pico local.
+        mascara_acima_limiar: Máscara booleana antes do preenchimento de
+            lacunas.
+        mascara_preenchida: Máscara depois do preenchimento de lacunas.
+        rotulos: Rótulos dos segmentos conectados da máscara preenchida.
+        inicio_local: Índice inicial do componente escolhido dentro da janela.
+        fim_local: Índice final do componente escolhido dentro da janela.
+        arquivo: Caminho do PNG a ser gravado.
+    """
+    inicio_ruido = janela_ruido.start
+    fim_ruido = janela_ruido.stop
+    inicio_ruido_ms = (inicio_ruido - pico_r) * 1000 / frequencia_amostragem
+    fim_ruido_ms = (fim_ruido - pico_r) * 1000 / frequencia_amostragem
+    # Inclui o trecho usado para estimar o ruído nos dois primeiros painéis.
+    inicio_visualizacao = min(inicio_ruido, inicio_busca)
+    indices_com_ruido = np.arange(inicio_visualizacao, fim_busca)
+    tempos_com_ruido_ms = (indices_com_ruido - pico_r) * 1000 / frequencia_amostragem
+    indices_busca = np.arange(inicio_busca, fim_busca)
+    tempos_busca_ms = (indices_busca - pico_r) * 1000 / frequencia_amostragem
+
+    figura, eixos = plt.subplots(
+        3, 1, figsize=(12, 9), sharex=True, constrained_layout=True
+    )
+
+    # Painel superior: mostra onde a janela de busca encontra o QRS no ECG.
+    eixos[0].plot(
+        tempos_com_ruido_ms,
+        sinal_filtrado[inicio_visualizacao:fim_busca],
+        color="black",
+        label="ECG filtrado",
+    )
+    eixos[0].axvspan(inicio_ruido_ms, fim_ruido_ms, color="gray", alpha=0.2, label="Janela de ruído")
+    eixos[0].axvspan(
+        0 - (pico_r - inicio_busca) * 1000 / frequencia_amostragem,
+        (fim_busca - pico_r) * 1000 / frequencia_amostragem,
+        color="tab:blue",
+        alpha=0.06,
+        label="Janela de busca",
+    )
+    eixos[0].axvline(0, color="tab:red", linestyle="--", label="Pico R")
+    eixos[0].axvline(
+        (inicio_busca + inicio_local - pico_r) * 1000 / frequencia_amostragem,
+        color="tab:green",
+        linestyle=":",
+        label="Início QRS",
+    )
+    eixos[0].axvline(
+        (inicio_busca + fim_local - pico_r) * 1000 / frequencia_amostragem,
+        color="tab:purple",
+        linestyle=":",
+        label="Fim QRS",
+    )
+    eixos[0].set_ylabel("Amplitude")
+    eixos[0].set_title("1. ECG filtrado e limites escolhidos")
+    eixos[0].legend(loc="upper left")
+    eixos[0].grid(True, alpha=0.3)
+
+    # Painel central: compara a magnitude da derivada antes e depois da
+    # suavização, junto ao limiar aplicado e à janela usada para medir ruído.
+    eixos[1].plot(
+        tempos_com_ruido_ms,
+        atividade_bruta[inicio_visualizacao:fim_busca],
+        color="tab:gray",
+        alpha=0.55,
+        linewidth=0.7,
+        label="Magnitude da derivada sem suavização",
+    )
+    eixos[1].plot(
+        tempos_com_ruido_ms,
+        atividade[inicio_visualizacao:fim_busca],
+        color="tab:blue",
+        label="Magnitude suavizada da derivada",
+    )
+    eixos[1].axhline(limiar_ruido, color="tab:orange", linestyle="--", label="Limiar do ruído")
+    eixos[1].axhline(limiar_pico, color="tab:purple", linestyle="--", label="Limiar relativo ao pico")
+    eixos[1].axhline(limiar, color="tab:red", label="Limiar aplicado")
+    eixos[1].axvspan(inicio_ruido_ms, fim_ruido_ms, color="gray", alpha=0.2, label="Janela de ruído")
+    eixos[1].axvspan(
+        (inicio_busca - pico_r) * 1000 / frequencia_amostragem,
+        (fim_busca - pico_r) * 1000 / frequencia_amostragem,
+        color="tab:blue",
+        alpha=0.06,
+        label="Janela de busca",
+    )
+    eixos[1].set_ylabel("Atividade")
+    eixos[1].set_title("2. Atividade e limiares de detecção")
+    eixos[1].legend(loc="upper left")
+    eixos[1].grid(True, alpha=0.3)
+
+    # Painel inferior: deixa visível o efeito de preencher lacunas e destaca
+    # qual componente conectado foi associado ao pico R.
+    eixos[2].step(tempos_busca_ms, mascara_acima_limiar.astype(int), where="mid", label="Acima do limiar")
+    eixos[2].step(tempos_busca_ms, mascara_preenchida.astype(int) + 1.1, where="mid", label="Após unir lacunas")
+    segmento_escolhido = rotulos == rotulos[inicio_local]
+    eixos[2].fill_between(
+        tempos_busca_ms,
+        2.2,
+        2.5,
+        where=segmento_escolhido,
+        step="mid",
+        color="tab:green",
+        alpha=0.5,
+        label="Componente selecionado",
+    )
+    eixos[2].set_yticks([0, 1, 1.1, 2.1, 2.35])
+    eixos[2].set_yticklabels(["Não", "Sim", "Não", "Sim", "Selecionado"])
+    eixos[2].set_ylabel("Máscara")
+    eixos[2].set_xlabel("Tempo relativo ao pico R (ms)")
+    eixos[2].set_title("3. Máscara binária e componente associado a R")
+    eixos[2].legend(loc="upper left")
+    eixos[2].grid(True, alpha=0.3)
+
+    figura.suptitle("Etapas da detecção dos limites QRS")
+    figura.savefig(arquivo, dpi=220)
+    plt.close(figura)
 
 
 def detectar_fim_onda_t_por_derivada(
