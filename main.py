@@ -130,11 +130,24 @@ indice_pico_diagnostico = len(picos_detectados) // 2
 sinal_y_filtrado_diagnostico = utils_d.filtrar_ecg_para_delineacao(
     sinais_item_b[:, 1], frequencia_nova
 )
-utils_d.detectar_limites_qrs(
+_, fim_qrs_diagnostico = utils_d.detectar_limites_qrs(
     sinal_y_filtrado_diagnostico,
     int(picos_detectados[indice_pico_diagnostico]),
     frequencia_nova,
     arquivo_diagnostico=diretorio_item_d / "etapas_deteccao_qrs.png",
+)
+proximo_pico_diagnostico = (
+    int(picos_detectados[indice_pico_diagnostico + 1])
+    if indice_pico_diagnostico + 1 < len(picos_detectados)
+    else None
+)
+utils_d.detectar_fim_onda_t_por_derivada(
+    sinal_y_filtrado_diagnostico,
+    int(picos_detectados[indice_pico_diagnostico]),
+    fim_qrs_diagnostico,
+    proximo_pico_diagnostico,
+    frequencia_nova,
+    arquivo_diagnostico=diretorio_item_d / "etapas_fim_onda_t.png",
 )
 medidas_qt = utils_d.medir_intervalos_qt(
     sinais_item_b,

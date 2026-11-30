@@ -368,14 +368,27 @@ def detectar_fim_onda_t_por_derivada(
     proximo_pico_r,
     frequencia_amostragem,
     derivada_suave=None,
+    inicio_janela_ruido_ms=250,
+    fim_janela_ruido_ms=120,
+    inicio_busca_apos_qrs_ms=40,
+    fim_busca_apos_r_ms=600,
+    margem_proximo_r_ms=100,
+    duracao_busca_minima_ms=80,
+    amplitude_minima_desvios=4,
+    janela_suavizacao_ms=8,
+    atraso_busca_descida_ms=15,
+    fator_desvio_ruido=3,
+    fracao_pico_descida=0.05,
+    duracao_persistencia_ms=20,
+    amostras_ruido_minimas=5,
+    arquivo_diagnostico=None,
 ):
     """Detecta o fim da onda T pelo retorno da derivada ao limiar de ruído.
 
-    A polaridade da onda T é obtida pelo maior desvio absoluto em relação à
-    linha de base após o QRS. Após o máximo da onda T, procura-se o primeiro
-    trecho de 20 ms em que a derivada orientada para a descida permanece abaixo
-    do limiar, estimado a partir do ruído pré-QRS. Assim, o marcador é definido
-    por limiar da derivada, e não por limiar de amplitude.
+    A função estima a linha de base e o ruído antes do QRS, procura o maior
+    desvio da onda T após o QRS e analisa a derivada na direção de sua descida.
+    O fim de T é o início do primeiro trecho em que essa derivada permanece
+    abaixo do limiar pelo período de persistência configurado.
 
     Args:
         sinal_filtrado: ECG já filtrado para delineação.
@@ -385,45 +398,113 @@ def detectar_fim_onda_t_por_derivada(
         frequencia_amostragem: Frequência de amostragem, em hertz.
         derivada_suave: Derivada já suavizada do sinal. Quando omitida, ela é
             calculada a partir de ``sinal_filtrado``.
+        inicio_janela_ruido_ms: Distância de R até o início da janela de ruído.
+            Padrão: 250 ms.
+        fim_janela_ruido_ms: Distância de R até o fim da janela de ruído.
+            Padrão: 120 ms.
+        inicio_busca_apos_qrs_ms: Intervalo de proteção após o fim do QRS antes
+            de iniciar a procura por T. Padrão: 40 ms.
+        fim_busca_apos_r_ms: Limite máximo da busca após R. Padrão: 600 ms.
+        margem_proximo_r_ms: Margem anterior ao próximo R até onde a busca
+            pode chegar. Padrão: 100 ms.
+        duracao_busca_minima_ms: Duração mínima necessária para procurar T.
+            Padrão: 80 ms.
+        amplitude_minima_desvios: Amplitude mínima de T em desvios robustos
+            do sinal pré-QRS. Padrão: 4.
+        janela_suavizacao_ms: Janela da média móvel aplicada à derivada quando
+            ``derivada_suave`` não é fornecida. Padrão: 8 ms.
+        atraso_busca_descida_ms: Intervalo após o pico de T antes de procurar
+            a maior inclinação descendente. Padrão: 15 ms.
+        fator_desvio_ruido: Multiplicador do desvio robusto do ruído usado no
+            limiar da derivada. Padrão: 3.
+        fracao_pico_descida: Fração da maior inclinação descendente que compõe
+            o limiar. Padrão: 0,05.
+        duracao_persistencia_ms: Tempo contínuo abaixo do limiar exigido para
+            confirmar o fim de T. Padrão: 20 ms.
+        amostras_ruido_minimas: Quantidade mínima de amostras para estimar o
+            ruído. Padrão: 5.
+        arquivo_diagnostico: Caminho opcional do PNG com as etapas da detecção.
+            Se ``None``, não gera gráfico.
 
     Returns:
         Índice do fim da onda T ou ``None`` se não houver evidência suficiente.
     """
+    # Seleciona o trecho pré-QRS que servirá de referência para linha de base
+    # e ruído, limitando o início ao primeiro índice válido do registro.
     quantidade = len(sinal_filtrado)
-    inicio_base = max(0, pico_r - round(0.250 * frequencia_amostragem))
-    fim_base = max(inicio_base + 1, pico_r - round(0.120 * frequencia_amostragem))
+    inicio_base = max(
+        0,
+        pico_r - round(inicio_janela_ruido_ms / 1000 * frequencia_amostragem),
+    )
+    fim_base = max(
+        inicio_base + 1,
+        pico_r - round(fim_janela_ruido_ms / 1000 * frequencia_amostragem),
+    )
     linha_base = np.median(sinal_filtrado[inicio_base:fim_base])
+
+    # Calcula a derivada uma única vez. A derivada bruta será exibida no
+    # diagnóstico; a suavizada é usada nas decisões para reduzir ruído.
+    derivada_bruta = np.gradient(sinal_filtrado) * frequencia_amostragem
     if derivada_suave is None:
-        derivada = np.gradient(sinal_filtrado) * frequencia_amostragem
         derivada_suave = _suavizar_media_movel(
-            derivada, round(0.008 * frequencia_amostragem)
+            derivada_bruta,
+            round(janela_suavizacao_ms / 1000 * frequencia_amostragem),
         )
+
+    # Estima o ruído da derivada na mesma janela pré-QRS usada como referência.
     ruido_derivada = derivada_suave[inicio_base:fim_base]
-    if len(ruido_derivada) < 5:
+    if len(ruido_derivada) < amostras_ruido_minimas:
         return None
 
-    inicio_t = min(quantidade - 1, fim_qrs + round(0.040 * frequencia_amostragem))
-    fim_t = min(quantidade, pico_r + round(0.600 * frequencia_amostragem))
+    # Define uma janela de busca após o QRS, limitada pelo fim do registro,
+    # pelo atraso máximo após R e pelo próximo batimento, quando disponível.
+    inicio_t = min(
+        quantidade - 1,
+        fim_qrs + round(inicio_busca_apos_qrs_ms / 1000 * frequencia_amostragem),
+    )
+    fim_t = min(
+        quantidade,
+        pico_r + round(fim_busca_apos_r_ms / 1000 * frequencia_amostragem),
+    )
     if proximo_pico_r is not None:
-        fim_t = min(fim_t, proximo_pico_r - round(0.100 * frequencia_amostragem))
-    if fim_t - inicio_t < round(0.080 * frequencia_amostragem):
+        fim_t = min(
+            fim_t,
+            proximo_pico_r - round(margem_proximo_r_ms / 1000 * frequencia_amostragem),
+        )
+    if fim_t - inicio_t < round(duracao_busca_minima_ms / 1000 * frequencia_amostragem):
         return None
 
+    # A onda T pode ser positiva ou negativa; por isso localiza-se o maior
+    # desvio absoluto em relação à linha de base.
     trecho_t = sinal_filtrado[inicio_t:fim_t] - linha_base
     indice_pico_t = inicio_t + int(np.argmax(np.abs(trecho_t)))
     amplitude_t = sinal_filtrado[indice_pico_t] - linha_base
-    if np.abs(amplitude_t) < 4 * _desvio_padrao_robusto(sinal_filtrado[inicio_base:fim_base]):
+    ruido_amplitude = _desvio_padrao_robusto(sinal_filtrado[inicio_base:fim_base])
+    if np.abs(amplitude_t) < amplitude_minima_desvios * ruido_amplitude:
         return None
 
+    # Orienta a derivada para que a descida da onda T tenha sinal positivo,
+    # independente da polaridade positiva ou negativa da onda.
     polaridade = np.sign(amplitude_t)
+    descida_bruta = -polaridade * derivada_bruta
     descida = -polaridade * derivada_suave
-    inicio_procura = indice_pico_t + round(0.015 * frequencia_amostragem)
+    inicio_procura = indice_pico_t + round(
+        atraso_busca_descida_ms / 1000 * frequencia_amostragem
+    )
     if inicio_procura >= fim_t:
         return None
+
+    # Encontra a maior inclinação da descida depois do pico de T.
     pico_descida = inicio_procura + int(np.argmax(descida[inicio_procura:fim_t]))
-    limiar_ruido = np.median(np.abs(ruido_derivada)) + 3 * _desvio_padrao_robusto(ruido_derivada)
-    limiar = max(limiar_ruido, 0.05 * descida[pico_descida])
-    persistencia = max(1, round(0.020 * frequencia_amostragem))
+    limiar_ruido = np.median(np.abs(ruido_derivada)) + fator_desvio_ruido * _desvio_padrao_robusto(ruido_derivada)
+    limiar = max(limiar_ruido, fracao_pico_descida * descida[pico_descida])
+    persistencia = max(
+        1,
+        round(duracao_persistencia_ms / 1000 * frequencia_amostragem),
+    )
+
+    # Marca amostras em que a inclinação já retornou ao nível considerado
+    # baixo e procura a primeira sequência que dura o tempo mínimo configurado.
     candidatos = descida[pico_descida + 1:fim_t] <= limiar
     if len(candidatos) < persistencia:
         return None
@@ -431,7 +512,235 @@ def detectar_fim_onda_t_por_derivada(
     encontrados = np.flatnonzero(consecutivos == persistencia)
     if len(encontrados) == 0:
         return None
-    return pico_descida + 1 + int(encontrados[0])
+    deslocamento_fim_t = int(encontrados[0])
+    fim_t_detectado = pico_descida + 1 + deslocamento_fim_t
+
+    # Gera a visualização somente quando um caminho de saída foi solicitado.
+    if arquivo_diagnostico is not None:
+        _plotar_etapas_fim_onda_t(
+            sinal_filtrado,
+            pico_r,
+            fim_qrs,
+            frequencia_amostragem,
+            linha_base,
+            inicio_base,
+            fim_base,
+            inicio_t,
+            fim_t,
+            indice_pico_t,
+            inicio_procura,
+            pico_descida,
+            descida_bruta,
+            descida,
+            limiar_ruido,
+            limiar,
+            candidatos,
+            consecutivos,
+            deslocamento_fim_t,
+            persistencia,
+            arquivo_diagnostico,
+        )
+
+    return fim_t_detectado
+
+
+def _plotar_etapas_fim_onda_t(
+    sinal_filtrado,
+    pico_r,
+    fim_qrs,
+    frequencia_amostragem,
+    linha_base,
+    inicio_base,
+    fim_base,
+    inicio_t,
+    fim_t,
+    indice_pico_t,
+    inicio_procura,
+    pico_descida,
+    descida_bruta,
+    descida,
+    limiar_ruido,
+    limiar,
+    candidatos,
+    consecutivos,
+    deslocamento_fim_t,
+    persistencia,
+    arquivo,
+):
+    """Salva gráfico das etapas intermediárias da detecção do fim de T.
+
+    Args:
+        sinal_filtrado: ECG filtrado usado na detecção.
+        pico_r: Índice do pico R no sinal completo.
+        fim_qrs: Índice do fim do QRS.
+        frequencia_amostragem: Frequência de amostragem, em hertz.
+        linha_base: Amplitude de referência estimada antes do QRS.
+        inicio_base: Primeiro índice da janela de ruído.
+        fim_base: Índice final exclusivo da janela de ruído.
+        inicio_t: Primeiro índice da janela de busca da onda T.
+        fim_t: Índice final exclusivo da janela de busca da onda T.
+        indice_pico_t: Índice do máximo desvio absoluto encontrado para T.
+        inicio_procura: Índice a partir do qual se procura a descida de T.
+        pico_descida: Índice da maior inclinação descendente encontrada.
+        descida_bruta: Derivada não suavizada orientada para a descida de T.
+        descida: Derivada suavizada orientada para a descida de T.
+        limiar_ruido: Parcela do limiar estimada com o ruído.
+        limiar: Limiar final aplicado à derivada suavizada.
+        candidatos: Máscara booleana de amostras abaixo do limiar.
+        consecutivos: Contagem de amostras abaixo do limiar em cada janela
+            móvel de persistência.
+        deslocamento_fim_t: Posição da primeira janela que satisfaz a
+            persistência mínima.
+        persistencia: Quantidade de amostras necessárias para confirmar o fim.
+        arquivo: Caminho do PNG a ser gravado.
+    """
+    indices_sinal = np.arange(inicio_base, fim_t)
+    tempos_sinal_ms = (indices_sinal - pico_r) * 1000 / frequencia_amostragem
+    indices_derivada = np.arange(inicio_base, fim_t)
+    tempos_derivada_ms = (indices_derivada - pico_r) * 1000 / frequencia_amostragem
+    inicio_candidatos = pico_descida + 1
+    indices_candidatos = np.arange(inicio_candidatos, fim_t)
+    tempos_candidatos_ms = (indices_candidatos - pico_r) * 1000 / frequencia_amostragem
+    indices_janelas = np.arange(len(consecutivos)) + inicio_candidatos
+    tempos_janelas_ms = (indices_janelas - pico_r) * 1000 / frequencia_amostragem
+    fim_t_ms = (pico_descida + 1 + deslocamento_fim_t - pico_r) * 1000 / frequencia_amostragem
+
+    figura, eixos = plt.subplots(3, 1, figsize=(12, 10), sharex=True, constrained_layout=True)
+
+    # Primeiro painel: mostra linha de base, janela de procura por T e os
+    # pontos usados para encontrar a descida e o fim da onda.
+    eixos[0].plot(
+        tempos_sinal_ms,
+        sinal_filtrado[inicio_base:fim_t],
+        color="black",
+        label="ECG filtrado",
+    )
+    eixos[0].axhline(linha_base, color="tab:gray", linestyle="--", label="Linha de base")
+    eixos[0].axvspan(
+        (inicio_base - pico_r) * 1000 / frequencia_amostragem,
+        (fim_base - pico_r) * 1000 / frequencia_amostragem,
+        color="gray",
+        alpha=0.18,
+        label="Janela de ruído",
+    )
+    eixos[0].axvspan(
+        (inicio_t - pico_r) * 1000 / frequencia_amostragem,
+        (fim_t - pico_r) * 1000 / frequencia_amostragem,
+        color="tab:blue",
+        alpha=0.08,
+        label="Janela de busca de T",
+    )
+    eixos[0].axvline(0, color="tab:red", linestyle="--", label="Pico R")
+    eixos[0].axvline(
+        (fim_qrs - pico_r) * 1000 / frequencia_amostragem,
+        color="tab:purple",
+        linestyle=":",
+        label="Fim do QRS",
+    )
+    eixos[0].axvline(
+        (indice_pico_t - pico_r) * 1000 / frequencia_amostragem,
+        color="tab:orange",
+        linestyle="--",
+        label="Pico de T",
+    )
+    eixos[0].axvline(
+        (inicio_procura - pico_r) * 1000 / frequencia_amostragem,
+        color="tab:brown",
+        linestyle="--",
+        label="Início da procura da descida",
+    )
+    eixos[0].axvline(
+        (pico_descida - pico_r) * 1000 / frequencia_amostragem,
+        color="tab:green",
+        linestyle=":",
+        label="Maior inclinação descendente",
+    )
+    eixos[0].axvline(fim_t_ms, color="tab:pink", linestyle="-.", label="Fim de T detectado")
+    eixos[0].set_ylabel("Amplitude")
+    eixos[0].set_title("1. ECG e pontos de referência da onda T")
+    eixos[0].legend(loc="upper left", fontsize="small")
+    eixos[0].grid(True, alpha=0.3)
+
+    # Segundo painel: compara a derivada orientada antes e depois da
+    # suavização, indicando o limiar e os pontos de descida selecionados.
+    eixos[1].plot(
+        tempos_derivada_ms,
+        descida_bruta[inicio_base:fim_t],
+        color="tab:gray",
+        alpha=0.55,
+        linewidth=0.7,
+        label="Derivada orientada sem suavização",
+    )
+    eixos[1].plot(
+        tempos_derivada_ms,
+        descida[inicio_base:fim_t],
+        color="tab:blue",
+        label="Derivada orientada suavizada",
+    )
+    eixos[1].axhline(limiar_ruido, color="tab:orange", linestyle="--", label="Limiar do ruído")
+    eixos[1].axhline(limiar, color="tab:red", label="Limiar aplicado")
+    eixos[1].axvspan(
+        (inicio_base - pico_r) * 1000 / frequencia_amostragem,
+        (fim_base - pico_r) * 1000 / frequencia_amostragem,
+        color="gray",
+        alpha=0.18,
+        label="Janela de ruído",
+    )
+    eixos[1].axvline(
+        (indice_pico_t - pico_r) * 1000 / frequencia_amostragem,
+        color="tab:orange",
+        linestyle=":",
+        label="Pico de T",
+    )
+    eixos[1].axvline(
+        (inicio_procura - pico_r) * 1000 / frequencia_amostragem,
+        color="tab:brown",
+        linestyle="--",
+        label="Início da procura da descida",
+    )
+    eixos[1].axvline(
+        (pico_descida - pico_r) * 1000 / frequencia_amostragem,
+        color="tab:green",
+        linestyle=":",
+        label="Maior inclinação descendente",
+    )
+    eixos[1].axvline(fim_t_ms, color="tab:pink", linestyle="-.", label="Fim de T detectado")
+    eixos[1].set_ylabel("Derivada orientada")
+    eixos[1].set_title("2. Derivada e limiar para o fim de T")
+    eixos[1].legend(loc="upper left", fontsize="small")
+    eixos[1].grid(True, alpha=0.3)
+
+    # Terceiro painel: indica os pontos abaixo do limiar e quantas amostras
+    # consecutivas cada janela móvel consegue reunir.
+    eixos[2].step(
+        tempos_candidatos_ms,
+        candidatos.astype(int),
+        where="mid",
+        label="Derivada abaixo do limiar",
+    )
+    eixos[2].plot(
+        tempos_janelas_ms,
+        consecutivos,
+        color="tab:purple",
+        label="Amostras consecutivas na janela",
+    )
+    eixos[2].axhline(persistencia, color="tab:red", linestyle="--", label="Persistência mínima")
+    eixos[2].axvspan(
+        fim_t_ms,
+        (fim_t_ms + (persistencia - 1) * 1000 / frequencia_amostragem),
+        color="tab:green",
+        alpha=0.2,
+        label="Primeiro trecho aceito",
+    )
+    eixos[2].set_ylabel("Amostras")
+    eixos[2].set_xlabel("Tempo relativo ao pico R (ms)")
+    eixos[2].set_title("3. Verificação do tempo de persistência")
+    eixos[2].legend(loc="upper left", fontsize="small")
+    eixos[2].grid(True, alpha=0.3)
+
+    figura.suptitle("Etapas da detecção do fim da onda T")
+    figura.savefig(arquivo, dpi=220)
+    plt.close(figura)
 
 
 def calcular_qtc(qt_ms, rr_ms):

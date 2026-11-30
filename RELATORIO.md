@@ -68,6 +68,8 @@ Para tornar o procedimento inspecionável, também é gerado um gráfico diagnó
 
 O fim da onda T foi determinado pelo método do limiar da derivada. Após o fim do QRS, procurou-se o máximo da onda T entre 40 ms após o QRS e o menor dos limites de 600 ms após R ou 100 ms antes do próximo R. A polaridade foi inferida pelo maior desvio em relação à linha de base. A derivada, suavizada em 8 ms e orientada para a porção descendente de T, foi comparada a um limiar formado pelo ruído pré-QRS mais três desvios robustos, limitado inferiormente a 5% da maior inclinação da descida. O primeiro trecho de 20 ms continuamente abaixo desse limiar definiu o fim de T. O intervalo QT foi calculado entre o início de QRS e esse marcador.
 
+Um segundo gráfico diagnóstico, para o mesmo batimento central do canal Y, apresenta a busca da onda T, o início da procura da descida, a derivada orientada antes e depois da suavização, os limiares e a verificação do trecho de persistência.
+
 Para cada QT válido, empregou-se o RR precedente. Foram calculadas as correções de Bazett, QTc = QT / √RR; Fridericia, QTc = QT / ∛RR; e Framingham, QTc = QT + 0,154 × (1 - RR), usando segundos nas fórmulas. No complexo médio, foi utilizado o RR médio de 1021,04 ms para as três correções. O mesmo procedimento de delineação foi aplicado separadamente aos seus três canais.
 
 ### Resultados
@@ -85,6 +87,8 @@ O aumento observado nos intervalos QT e QTc dos complexos promediados, em compar
 ![Intervalos QT e QTc de Bazett por batimento nos três canais](item_d/QT_e_QTc_por_batimento.png)
 
 ![Etapas intermediárias da detecção dos limites QRS](item_d/etapas_deteccao_qrs.png)
+
+![Etapas intermediárias da detecção do fim da onda T](item_d/etapas_fim_onda_t.png)
 
 ## Item e
 
