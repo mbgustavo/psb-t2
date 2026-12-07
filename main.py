@@ -8,6 +8,7 @@ from item_a import utils as utils_a
 from item_b import utils as utils_b
 from item_c import utils as utils_c
 from item_d import utils as utils_d
+from item_e import utils as utils_e
 
 # Item a do trabalho: interpolar o sinal de ECG de 1000 para 4000 amostras/s e plotar o gráfico.
 arquivo_entrada = "ECG_XYZ.txt(fs=1000Hz)"
@@ -184,4 +185,38 @@ print(
     "Item d concluído: "
     f"{medidas_qt['QT_ms'].notna().sum()} medidas QT válidas de "
     f"{len(medidas_qt)} tentativas nos três canais."
+)
+
+# Item e: estatísticas do RR original e filtrado por média móvel de 3 termos,
+# nos 5 minutos e em janelas de 1 minuto, com o atraso do filtro corrigido.
+diretorio_item_e = Path("item_e")
+diretorio_item_e.mkdir(parents=True, exist_ok=True)
+quantidade_termos_media_movel = 3
+tempos_rr = intervalos_rr["TempoMedio_s"].to_numpy()
+valores_rr = intervalos_rr["IntervaloRR_ms"].to_numpy()
+rr_filtrado, tempos_rr_filtrado, tempos_rr_filtrado_sem_correcao = (
+    utils_e.filtrar_media_movel(valores_rr, tempos_rr, quantidade_termos_media_movel)
+)
+pd.DataFrame(
+    {"TempoMedio_s": tempos_rr_filtrado, "IntervaloRRFiltrado_ms": rr_filtrado}
+).to_csv(diretorio_item_e / "intervalos_rr_filtrados.csv", index=False)
+estatisticas_rr = utils_e.calcular_estatisticas_por_janela(
+    {
+        "original": (tempos_rr, valores_rr),
+        "filtrado": (tempos_rr_filtrado, rr_filtrado),
+    }
+)
+estatisticas_rr.to_csv(diretorio_item_e / "estatisticas_rr.csv", index=False)
+utils_e.plotar_rr_filtrado(
+    tempos_rr,
+    valores_rr,
+    rr_filtrado,
+    tempos_rr_filtrado,
+    tempos_rr_filtrado_sem_correcao,
+    quantidade_termos_media_movel,
+    diretorio_item_e / "RR_original_e_filtrado.png",
+)
+print(
+    "Item e concluído: "
+    f"{len(valores_rr)} intervalos RR originais e {len(rr_filtrado)} filtrados."
 )

@@ -90,9 +90,42 @@ O aumento observado nos intervalos QT e QTc dos complexos promediados, em compar
 
 ![Etapas intermediárias da detecção do fim da onda T](item_d/etapas_fim_onda_t.png)
 
-## Item e
+## Item e — Estatísticas do RR original e filtrado
 
-Ainda não implementado.
+> Calcule a média, o desvio padrão, variância e valor RMS para os sinais RR original e filtrado, utilizando um filtro MA de 3 termos, para 5 minutos e em intervalos de 1 minuto para ambos os sinais (considerar os atrasos devidos à operação de filtragem);
+
+### Metodologia
+
+Foi utilizada a série dos 292 intervalos RR do item c, incluindo os dois intervalos associados à extrassístole, por se tratar do sinal original. A série tem uma amostra por batimento, de modo que as frequências envolvidas são expressas em ciclos por batimento. Cada intervalo foi associado ao ponto médio entre os dois picos R que o delimitam, como no item c.
+
+O filtro de média móvel (MA) de 3 termos foi implementado na forma causal, y[n] = (x[n] + x[n−1] + x[n−2]) / 3, por convolução com NumPy. Por ser um filtro FIR com coeficientes simétricos, ele introduz um atraso de grupo de (N − 1)/2 amostras, isto é, de um batimento: a saída no instante n representa o batimento n − 1. O atraso foi compensado associando cada saída ao instante do batimento central da média, o que torna o resultado equivalente a uma média móvel centrada. As duas primeiras saídas, calculadas antes de o filtro dispor de três valores reais, foram descartadas como transitório, restando 290 valores filtrados.
+
+A resposta em frequência do filtro, calculada com SciPy, tem módulo |1 + 2·cos(2πf)| / 3: ganho unitário em f = 0, ganho de 1/3 em f = 1/4 ciclo por batimento (oscilação respiratória típica, com cerca de quatro batimentos por ciclo) e zero em f = 1/3 ciclo por batimento. O filtro, portanto, preserva as variações lentas do RR e atenua as oscilações de batimento a batimento.
+
+A média, o desvio-padrão, a variância e o valor RMS foram calculados para os 5 minutos inteiros e para cada intervalo de 1 minuto, tanto no sinal original quanto no filtrado. Cada valor foi atribuído ao minuto do seu instante; no sinal filtrado, usou-se o instante já corrigido do atraso. O desvio-padrão e a variância são amostrais, com divisão por N − 1, e o valor RMS é a raiz da média dos quadrados.
+
+### Resultados
+
+| Janela | N | Média (ms) | DP (ms) | Variância (ms²) | RMS (ms) | N filtr. | Média filtr. (ms) | DP filtr. (ms) | Variância filtr. (ms²) | RMS filtr. (ms) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0–5 min | 292 | 1021,0 | 46,0 | 2119,8 | 1022,1 | 290 | 1021,0 | 33,1 | 1095,9 | 1021,5 |
+| 0–1 min | 58 | 1026,8 | 73,2 | 5354,0 | 1029,3 | 57 | 1027,4 | 42,9 | 1841,0 | 1028,2 |
+| 1–2 min | 59 | 1030,3 | 31,1 | 967,4 | 1030,8 | 59 | 1029,9 | 23,7 | 560,8 | 1030,2 |
+| 2–3 min | 58 | 1021,3 | 33,2 | 1100,2 | 1021,9 | 58 | 1021,6 | 26,3 | 694,2 | 1021,9 |
+| 3–4 min | 59 | 1020,6 | 43,8 | 1916,0 | 1021,6 | 59 | 1020,5 | 38,3 | 1467,5 | 1021,2 |
+| 4–5 min | 58 | 1006,0 | 32,9 | 1080,1 | 1006,5 | 57 | 1005,4 | 25,2 | 632,8 | 1005,7 |
+
+### Análise
+
+As médias do sinal filtrado coincidem com as do original, com diferenças inferiores a 1 ms, como esperado de um filtro com ganho unitário em frequência zero. O último minuto apresenta média menor, cerca de 1006 ms, indicando ligeiro aumento da frequência cardíaca no fim do registro.
+
+O desvio-padrão e a variância diminuem após a filtragem, pois a média móvel atenua as oscilações rápidas, principalmente a arritmia sinusal respiratória. A redução da variância, entre 23% e 66% conforme a janela, é menor que a de um ruído branco (que cairia para 1/3), porque parte da variabilidade do RR é lenta e passa pelo filtro quase sem atenuação; isso fica evidente no minuto 3–4, em que a subida lenta do RR mantém 77% da variância. O primeiro minuto apresenta o maior desvio-padrão do sinal original, 73,2 ms, devido ao par de intervalos da extrassístole (705,3 e 1294,7 ms). O filtro reduz esse valor para 42,9 ms, mas não remove o batimento ectópico: ele o espalha pelos três valores vizinhos, como mostra o trecho ampliado da figura.
+
+O valor RMS ficou praticamente igual à média em todas as janelas, pois RMS² = média² + variância (com divisão por N) e a média do RR, de cerca de 1020 ms, é muito maior que seu desvio-padrão. Para essa série, o RMS não acrescenta informação sobre a variabilidade; ele seria informativo somente após a remoção da média, quando passaria a coincidir com o desvio-padrão.
+
+A correção do atraso não altera os valores filtrados, apenas os instantes a que eles são associados. Sem ela, a saída do filtro aparece um batimento depois do evento correspondente, como se observa no trecho ampliado em torno da extrassístole, e alguns valores seriam atribuídos ao minuto seguinte. Os dois valores perdidos no transitório pertencem ao primeiro e ao último minuto, que ficaram com 57 valores filtrados.
+
+![Intervalos RR original e filtrado por média móvel de 3 termos, trecho ampliado e resposta em frequência do filtro](item_e/RR_original_e_filtrado.png)
 
 ## Item f
 
