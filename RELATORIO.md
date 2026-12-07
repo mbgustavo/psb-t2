@@ -133,7 +133,7 @@ A correção do atraso não altera os valores filtrados, apenas os instantes a q
 
 ### Metodologia
 
-O símbolo da faixa no enunciado foi interpretado como σ, o desvio-padrão dos intervalos RR. A média M<sub>RR</sub> e o desvio-padrão amostral (divisão por N − 1) foram calculados sobre os 5 minutos inteiros, isto é, os mesmos valores da linha de 0 a 5 minutos do item e. Foram mantidos os intervalos estritamente dentro da faixa M<sub>RR</sub> ± 2σ. Para uma distribuição gaussiana, essa faixa contém cerca de 95% dos valores.
+A média M<sub>RR</sub> e o desvio-padrão amostral (divisão por N − 1) foram calculados sobre os 5 minutos inteiros, isto é, os mesmos valores da linha de 0 a 5 minutos do item e. Foram mantidos os intervalos estritamente dentro da faixa M<sub>RR</sub> ± 2σ. Para uma distribuição gaussiana, essa faixa contém cerca de 95% dos valores.
 
 A seleção foi aplicada ao RR original e, para comparação, ao RR filtrado pela média móvel de 3 termos do item e, cada um com a sua própria média e desvio-padrão. A série selecionada a partir do RR original é a utilizada no item g. Os cálculos foram feitos com NumPy.
 
@@ -150,7 +150,7 @@ No RR original foram removidos os dois intervalos da extrassístole (705,3 e 129
 
 A regra removeu a extrassístole, mas é puramente estatística e não distingue um batimento ectópico de uma variação fisiológica extrema. Os intervalos curtos seguidos de longos logo após a extrassístole correspondem à turbulência da frequência cardíaca, uma resposta reflexa normal ao batimento prematuro: o coração acelera brevemente e depois desacelera antes de voltar ao ritmo de base. Esses intervalos foram removidos apenas por estarem nos extremos da distribuição.
 
-Outra limitação é que o próprio valor atípico infla o desvio-padrão e alarga a faixa: o par de intervalos da extrassístole contribui de forma relevante para o σ de 46,0 ms. Com um σ menor, mais intervalos normais ficariam fora da faixa.
+Outra limitação é que o próprio valor atípico infla o desvio-padrão e alarga a faixa: o par de intervalos da extrassístole contribui de forma relevante para o desvio-padrão de 46,0 ms. Com um desvio-padrão menor, mais intervalos normais ficariam fora da faixa.
 
 No RR filtrado, a faixa é mais estreita porque a média móvel reduz o desvio-padrão, e por isso mais valores são removidos, embora o sinal seja mais suave. A extrassístole, espalhada pelo filtro em três valores vizinhos, continua presente e é removida, assim como trechos de variação lenta que nada têm de anômalo.
 
