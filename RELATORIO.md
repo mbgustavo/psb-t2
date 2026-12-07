@@ -90,14 +90,149 @@ O aumento observado nos intervalos QT e QTc dos complexos promediados, em compar
 
 ![Etapas intermediárias da detecção do fim da onda T](item_d/etapas_fim_onda_t.png)
 
-## Item e
+## Item e — Estatísticas do RR original e filtrado
 
-Ainda não implementado.
+> Calcule a média, o desvio padrão, variância e valor RMS para os sinais RR original e filtrado, utilizando um filtro MA de 3 termos, para 5 minutos e em intervalos de 1 minuto para ambos os sinais (considerar os atrasos devidos à operação de filtragem);
 
-## Item f
+### Metodologia
 
-Ainda não implementado.
+Foi utilizada a série dos 292 intervalos RR do item c, incluindo os dois intervalos associados à extrassístole, por se tratar do sinal original. A série tem uma amostra por batimento, de modo que as frequências envolvidas são expressas em ciclos por batimento. Cada intervalo foi associado ao ponto médio entre os dois picos R que o delimitam, como no item c.
 
-## Item g
+O filtro de média móvel (MA) de 3 termos foi implementado na forma causal, y[n] = (x[n] + x[n−1] + x[n−2]) / 3, por convolução com NumPy. Por ser um filtro FIR com coeficientes simétricos, ele introduz um atraso de grupo de (N − 1)/2 amostras, isto é, de um batimento: a saída no instante n representa o batimento n − 1. O atraso foi compensado associando cada saída ao instante do batimento central da média, o que torna o resultado equivalente a uma média móvel centrada. As duas primeiras saídas, calculadas antes de o filtro dispor de três valores reais, foram descartadas como transitório, restando 290 valores filtrados.
 
-Ainda não implementado.
+A resposta em frequência do filtro, calculada com SciPy, tem módulo |1 + 2·cos(2πf)| / 3: ganho unitário em f = 0, ganho de 1/3 em f = 1/4 ciclo por batimento (oscilação respiratória típica, com cerca de quatro batimentos por ciclo) e zero em f = 1/3 ciclo por batimento. O filtro, portanto, preserva as variações lentas do RR e atenua as oscilações de batimento a batimento.
+
+A média, o desvio-padrão, a variância e o valor RMS foram calculados para os 5 minutos inteiros e para cada intervalo de 1 minuto, tanto no sinal original quanto no filtrado. Cada valor foi atribuído ao minuto do seu instante; no sinal filtrado, usou-se o instante já corrigido do atraso. O desvio-padrão e a variância são amostrais, com divisão por N − 1, e o valor RMS é a raiz da média dos quadrados.
+
+### Resultados
+
+| Janela | N | Média (ms) | DP (ms) | Variância (ms²) | RMS (ms) | N filtr. | Média filtr. (ms) | DP filtr. (ms) | Variância filtr. (ms²) | RMS filtr. (ms) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0–5 min | 292 | 1021,0 | 46,0 | 2119,8 | 1022,1 | 290 | 1021,0 | 33,1 | 1095,9 | 1021,5 |
+| 0–1 min | 58 | 1026,8 | 73,2 | 5354,0 | 1029,3 | 57 | 1027,4 | 42,9 | 1841,0 | 1028,2 |
+| 1–2 min | 59 | 1030,3 | 31,1 | 967,4 | 1030,8 | 59 | 1029,9 | 23,7 | 560,8 | 1030,2 |
+| 2–3 min | 58 | 1021,3 | 33,2 | 1100,2 | 1021,9 | 58 | 1021,6 | 26,3 | 694,2 | 1021,9 |
+| 3–4 min | 59 | 1020,6 | 43,8 | 1916,0 | 1021,6 | 59 | 1020,5 | 38,3 | 1467,5 | 1021,2 |
+| 4–5 min | 58 | 1006,0 | 32,9 | 1080,1 | 1006,5 | 57 | 1005,4 | 25,2 | 632,8 | 1005,7 |
+
+### Análise
+
+As médias do sinal filtrado coincidem com as do original, com diferenças inferiores a 1 ms, como esperado de um filtro com ganho unitário em frequência zero. O último minuto apresenta média menor, cerca de 1006 ms, indicando ligeiro aumento da frequência cardíaca no fim do registro.
+
+O desvio-padrão e a variância diminuem após a filtragem, pois a média móvel atenua as oscilações rápidas, principalmente a arritmia sinusal respiratória. A redução da variância, entre 23% e 66% conforme a janela, é menor que a de um ruído branco (que cairia para 1/3), porque parte da variabilidade do RR é lenta e passa pelo filtro quase sem atenuação; isso fica evidente no minuto 3–4, em que a subida lenta do RR mantém 77% da variância. O primeiro minuto apresenta o maior desvio-padrão do sinal original, 73,2 ms, devido ao par de intervalos da extrassístole (705,3 e 1294,7 ms). O filtro reduz esse valor para 42,9 ms, mas não remove o batimento ectópico: ele o espalha pelos três valores vizinhos, como mostra o trecho ampliado da figura.
+
+O valor RMS ficou praticamente igual à média em todas as janelas, pois RMS² = média² + variância (com divisão por N) e a média do RR, de cerca de 1020 ms, é muito maior que seu desvio-padrão. Para essa série, o RMS não acrescenta informação sobre a variabilidade; ele seria informativo somente após a remoção da média, quando passaria a coincidir com o desvio-padrão.
+
+A correção do atraso não altera os valores filtrados, apenas os instantes a que eles são associados. Sem ela, a saída do filtro aparece um batimento depois do evento correspondente, como se observa no trecho ampliado em torno da extrassístole, e alguns valores seriam atribuídos ao minuto seguinte. Os dois valores perdidos no transitório pertencem ao primeiro e ao último minuto, que ficaram com 57 valores filtrados.
+
+![Intervalos RR original e filtrado por média móvel de 3 termos, trecho ampliado e resposta em frequência do filtro](item_e/RR_original_e_filtrado.png)
+
+## Item f — Seleção dos intervalos RR na faixa de dois desvios-padrão
+
+> Selecione os intervalos RR para a faixa: M<sub>RR</sub> − 2σ < RR < M<sub>RR</sub> + 2σ;
+
+### Metodologia
+
+O símbolo da faixa no enunciado foi interpretado como σ, o desvio-padrão dos intervalos RR. A média M<sub>RR</sub> e o desvio-padrão amostral (divisão por N − 1) foram calculados sobre os 5 minutos inteiros, isto é, os mesmos valores da linha de 0 a 5 minutos do item e. Foram mantidos os intervalos estritamente dentro da faixa M<sub>RR</sub> ± 2σ. Para uma distribuição gaussiana, essa faixa contém cerca de 95% dos valores.
+
+A seleção foi aplicada ao RR original e, para comparação, ao RR filtrado pela média móvel de 3 termos do item e, cada um com a sua própria média e desvio-padrão. A série selecionada a partir do RR original é a utilizada no item g. Os cálculos foram feitos com NumPy.
+
+### Resultados
+
+| Série | M<sub>RR</sub> (ms) | σ (ms) | Faixa (ms) | Selecionados | Removidos | Média após (ms) | σ após (ms) |
+|---|---|---|---|---|---|---|---|
+| RR original | 1021,0 | 46,0 | 929,0 a 1113,1 | 283 | 9 | 1020,8 | 35,0 |
+| RR filtrado | 1021,0 | 33,1 | 954,8 a 1087,2 | 278 | 12 | 1020,7 | 27,6 |
+
+No RR original foram removidos os dois intervalos da extrassístole (705,3 e 1294,7 ms, perto de 0:35), seis intervalos normais logo após ela (900,0 e 899,7 ms, e quatro entre 1120,2 e 1168,3 ms, entre 0:37 e 0:45) e um intervalo de 914,0 ms perto de 3:04. No RR filtrado, os removidos se concentram no trecho da extrassístole e nos vales e picos lentos perto de 3:04, 3:58 e 4:26.
+
+### Análise
+
+A regra removeu a extrassístole, mas é puramente estatística e não distingue um batimento ectópico de uma variação fisiológica extrema. Os intervalos curtos seguidos de longos logo após a extrassístole correspondem à turbulência da frequência cardíaca, uma resposta reflexa normal ao batimento prematuro: o coração acelera brevemente e depois desacelera antes de voltar ao ritmo de base. Esses intervalos foram removidos apenas por estarem nos extremos da distribuição.
+
+Outra limitação é que o próprio valor atípico infla o desvio-padrão e alarga a faixa: o par de intervalos da extrassístole contribui de forma relevante para o σ de 46,0 ms. Com um σ menor, mais intervalos normais ficariam fora da faixa.
+
+No RR filtrado, a faixa é mais estreita porque a média móvel reduz o desvio-padrão, e por isso mais valores são removidos, embora o sinal seja mais suave. A extrassístole, espalhada pelo filtro em três valores vizinhos, continua presente e é removida, assim como trechos de variação lenta que nada têm de anômalo.
+
+![Seleção dos intervalos RR original e filtrado na faixa de dois desvios-padrão](item_f/RR_selecao_2_desvios.png)
+
+## Item g — Espectro de frequências das séries RR
+
+> Calcule o espectro de frequências (por exemplo, FFT, AR, etc.) da série temporal RR original e da selecionada no item (f), e compare-os.
+
+### Metodologia
+
+Foram analisadas três séries: o RR original, com os 292 intervalos; o RR selecionado no item f, com os 283 intervalos dentro da faixa M<sub>RR</sub> ± 2σ; e, como referência adicional, a série NN (normal-a-normal), da qual foram removidos apenas os intervalos associados a batimentos ectópicos. Um intervalo foi considerado ectópico quando diferia mais de 20% da mediana dos 11 intervalos centrados nele, critério que identificou somente os dois intervalos da extrassístole (705,3 e 1294,7 ms). A tolerância de 20% e a vizinhança de 11 intervalos foram escolhidas pelo grupo, por serem da ordem dos critérios usados em análise de variabilidade da frequência cardíaca, e validadas apenas por inspeção do registro: neste registro, os dois intervalos da extrassístole se afastam cerca de 30% da mediana local, enquanto nenhum intervalo sinusal passa de 11%. A série NN foi incluída porque a regra do item f é puramente estatística e também remove variações fisiológicas.
+
+Como a série RR tem uma amostra por batimento, com espaçamento irregular no tempo, cada série foi reamostrada numa grade uniforme de 4 Hz por interpolação por spline cúbica, com SciPy. A spline passa por todos os pontos e preenche as lacunas deixadas pelos intervalos removidos. A grade foi restrita ao trecho comum às três séries, de 0,615 a 297,615 s, totalizando 1189 amostras, sem extrapolação. A frequência de 4 Hz fica bem acima do dobro da maior frequência de interesse, 0,40 Hz.
+
+A média de cada série foi removida antes da estimação espectral, e a densidade espectral de potência de um lado foi normalizada em ms²/Hz de modo que sua área seja a variância do sinal (teorema de Parseval). A potência de cada faixa foi obtida integrando a densidade nas faixas clássicas da variabilidade da frequência cardíaca: VLF abaixo de 0,04 Hz, LF de 0,04 a 0,15 Hz e HF de 0,15 a 0,40 Hz. A razão LF/HF foi calculada a partir delas. A faixa VLF não é confiável em registros de 5 minutos e não foi usada nas comparações.
+
+Foram usados três estimadores:
+
+- **Periodograma:** quadrado do módulo da FFT do registro inteiro, calculada com NumPy, sem janela. A resolução é de 1/297 s ≈ 0,0034 Hz, mas cada barra é uma estimativa isolada e, por isso, muito ruidosa.
+- **Welch:** o sinal é dividido em pedaços com janela de Hann e 50% de sobreposição, o periodograma de cada pedaço é calculado e os resultados são promediados, com SciPy. A promediação reduz o ruído da estimativa aproximadamente com a raiz do número de pedaços, ao custo da resolução, que passa a ser o inverso da duração do pedaço. Foram usados pedaços de 128 s, resultando em 3 pedaços e resolução de 0,0078 Hz.
+- **Autorregressivo (AR):** o sinal é modelado como x[n] = a<sub>1</sub>·x[n−1] + … + a<sub>p</sub>·x[n−p] + e[n], com e[n] ruído branco. Os coeficientes foram estimados pelas equações de Yule-Walker, um sistema linear com matriz de Toeplitz montado a partir da autocorrelação do sinal, resolvido com SciPy. A autocorrelação foi estimada com divisão pelo número total de amostras (estimador enviesado), o que garante um modelo estável. O modelo equivale a ruído branco passando por um filtro só de polos, e o espectro é dado por 2σ²·|H(f)|²/f<sub>s</sub>, em que σ² é a variância do erro de previsão. A ordem foi escolhida pelo critério de informação de Akaike, AIC = N·ln(σ²) + 2p, que equilibra a qualidade do ajuste com o número de parâmetros, testando as ordens 8, 12, 16, 20, 24, 32, 48 e 64.
+
+A duração dos pedaços do Welch foi escolhida em função da faixa LF, cuja menor frequência, 0,04 Hz, corresponde a ciclos de 25 s. A recomendação mais rígida da literatura é que a janela de análise dure cerca de dez vezes o período da menor frequência de interesse, isto é, 250 s, o que nenhum pedaço de um registro de 5 minutos satisfaz; somente o registro inteiro, com cerca de doze ciclos, a atende. O mínimo prático usualmente citado para a faixa LF é de cerca de 2 minutos, atendido pelos pedaços de 128 s, que contêm cerca de cinco ciclos de 25 s. Para quantificar o compromisso, o Welch da série NN foi também calculado com pedaços de 32 e 64 s.
+
+O número de pedaços determina a confiabilidade de cada barra do espectro. Como cada barra segue uma distribuição qui-quadrado com 2K graus de liberdade, o intervalo de confiança de 95% do valor verdadeiro vai de 0,27 a 39 vezes o valor estimado com K = 1 (periodograma), de 0,42 a 4,9 vezes com K = 3 (pedaços de 128 s), de 0,55 a 2,3 vezes com K = 8 (64 s) e de 0,65 a 1,7 vezes com K = 17 (32 s). Para ilustrar o efeito da promediação, o periodograma e o Welch com pedaços de 64 s também foram aplicados a um ruído branco de variância unitária, com o mesmo número de amostras, cujo espectro verdadeiro é plano e conhecido (0,5 /Hz).
+
+### Resultados
+
+A demonstração com ruído branco resultou em média de 0,48 e desvio entre barras de 0,47 no periodograma, contra média de 0,49 e desvio de 0,17 no Welch com 8 pedaços, uma redução de 2,7 vezes, próxima de √8 ≈ 2,8.
+
+No periodograma, a área do espectro coincidiu com a variância das séries reamostradas: 1913,2 ms² no original, 1702,8 ms² no selecionado e 1538,1 ms² na série NN. As três séries apresentam um pico respiratório em cerca de 0,23 Hz (aproximadamente 14 respirações por minuto), oscilações em torno de 0,1 Hz na faixa LF e grande potência em VLF, perto de 0,01 Hz.
+
+| Método | Série | LF (ms²) | HF (ms²) | LF/HF |
+|---|---|---|---|---|
+| Periodograma | Original | 403,4 | 702,9 | 0,57 |
+| Periodograma | Selecionado | 613,0 | 375,2 | 1,63 |
+| Periodograma | NN | 512,5 | 388,4 | 1,32 |
+| Welch 128 s | Original | 395,5 | 593,5 | 0,67 |
+| Welch 128 s | Selecionado | 586,6 | 355,7 | 1,65 |
+| Welch 128 s | NN | 485,1 | 368,9 | 1,31 |
+| AR, p = 24 | Original | 394,5 | 704,3 | 0,56 |
+| AR, p = 24 | Selecionado | 594,4 | 363,5 | 1,64 |
+| AR, p = 24 | NN | 495,0 | 380,7 | 1,30 |
+
+O efeito da duração dos pedaços do Welch na série NN foi:
+
+| Estimador | Pedaços | Resolução (Hz) | Ciclos de 25 s por pedaço | LF (ms²) | HF (ms²) | LF/HF |
+|---|---|---|---|---|---|---|
+| Welch 32 s | 17 | 0,031 | 1,3 | 413,3 | 380,1 | 1,09 |
+| Welch 64 s | 8 | 0,016 | 2,6 | 554,2 | 375,6 | 1,48 |
+| Welch 128 s | 3 | 0,008 | 5,1 | 485,1 | 368,9 | 1,31 |
+| Periodograma | 1 | 0,003 | 11,9 | 512,5 | 388,4 | 1,32 |
+
+O menor AIC ocorreu na ordem 24 para as séries selecionada e NN e na ordem 12 para o RR original. A ordem 24 foi adotada para as três séries, por uniformidade. O AIC foi calculado sobre o sinal reamostrado a 4 Hz, em que amostras vizinhas são produzidas pela spline e são fortemente correlacionadas; o número efetivo de observações independentes é bem menor que 1189, o que tende a favorecer ordens mais altas. A ordem escolhida deve, portanto, ser vista como indicativa, e foi confirmada pela inspeção dos espectros para diferentes ordens. As áreas dos espectros AR (1924,5, 1719,7 e 1552,7 ms²) diferiram menos de 1% das variâncias das séries.
+
+### Análise
+
+**Original × selecionado.** A extrassístole, isolada no tacograma, comporta-se como um impulso, cujo espectro é plano. No RR original ela cria um patamar de potência espalhado por todas as frequências, 10 a 100 vezes acima do das outras séries acima de 0,3 Hz, visível na escala logarítmica. A interpolação acentua o efeito, porque a spline oscila antes e depois do salto brusco (sobressinal). Com isso, a potência em HF do RR original fica 60% a 95% maior que a das séries limpas, e a razão LF/HF cai para 0,56 a 0,67. A seleção do item f remove esse patamar, e o HF do selecionado fica próximo ao da série NN.
+
+**Artefato da seleção somada à interpolação.** No selecionado, porém, a potência em LF ficou maior que na série NN (587 a 613 contra 485 a 513 ms²), e sua variância (1702,8 ms²) superou a da série NN (1538,1 ms²), embora ele tenha nove intervalos a menos. A causa está no trecho da turbulência pós-extrassístole: a seleção removeu os intervalos do topo da turbulência, mas manteve um intervalo de 1111 ms em 0:40, e a spline cúbica, ao preencher a lacuna de cerca de 6 s até o intervalo seguinte, ultrapassou os pontos vizinhos e criou uma elevação de cerca de 1220 ms, maior que qualquer intervalo real do registro. Essa oscilação fictícia, lenta, acrescenta potência em LF e eleva a razão LF/HF para cerca de 1,65. A seleção estatística, combinada à interpolação, produziu potência espectral que não existe no sinal. Esse resultado reforça a necessidade de remover apenas os batimentos ectópicos (série NN), em vez de aplicar um critério cego de dispersão.
+
+**Série NN como referência.** A série NN preserva a turbulência real e elimina apenas o impulso da extrassístole. Ela resultou em razão LF/HF de 1,30 a 1,32 pelos três estimadores. A depender do tratamento dado aos intervalos atípicos, a razão LF/HF variou de 0,56 a 1,65, uma diferença muito maior que a observada entre os estimadores aplicados a uma mesma série, de cerca de 5%. O pré-processamento dos batimentos ectópicos mostrou-se mais determinante para o resultado do que a escolha do método espectral.
+
+**Periodograma, Welch e AR.** O periodograma tem a melhor resolução, mas é serrilhado: barras vizinhas variam de até uma ordem de grandeza, e o intervalo de confiança de cada barra é muito largo. Esse serrilhado é ruído da estimativa e não diminui com registros mais longos, como mostra a demonstração com ruído branco, em que picos falsos de até sete vezes o valor verdadeiro aparecem num espectro que deveria ser plano. O Welch reduz esse ruído pela promediação, mas, num registro de 5 minutos, impõe um compromisso: pedaços curtos dão curvas lisas, mas com poucos ciclos de LF; o pico do VLF vaza para as primeiras barras do LF (pedaços de 64 s) ou o pico de 0,1 Hz é achatado pela resolução grosseira (pedaços de 32 s). A potência em HF variou pouco com a duração do pedaço (368,9 a 388,4 ms²), enquanto a de LF variou de 413 a 554 ms², o que mostra que a faixa LF é a mais sensível à escolha. Com pedaços de 128 s, o Welch concordou com o periodograma do registro inteiro (LF/HF de 1,31 e 1,32), ao preço de apenas três pedaços.
+
+O modelo AR usa o registro inteiro de uma vez e ainda assim produz uma curva lisa, pois todo o espectro depende de poucos coeficientes, o que o torna atrativo para registros curtos. Em contrapartida, ele depende da ordem: com p = 8 o pico respiratório se alarga e a faixa LF perde estrutura, enquanto com p = 64 surgem picos espúrios, como em 0,45 Hz; a ordem também desloca levemente a posição do pico respiratório (0,243 Hz com p = 24 e 0,232 Hz com p = 64). No RR original, o modelo tentou representar o impulso da extrassístole com os mesmos polos e deformou o pico respiratório, que ficou mais baixo e mais largo, enquanto o Welch apenas somou o patamar de potência sem alterar a forma do pico. Para as séries limpas, Welch e AR concordaram em LF e HF com diferenças de 1% a 4%, embora sejam métodos independentes, o que dá confiança ao resultado. Por fazer menos suposições sobre o sinal e ter resolução e incerteza conhecidas, o Welch com pedaços de 128 s foi adotado como estimador principal, e o AR como verificação independente.
+
+![Tacograma reamostrado a 4 Hz e trecho ampliado em torno da extrassístole](item_g/RR_reamostrado_4Hz.png)
+
+![Periodograma das séries original, selecionada e NN](item_g/espectro_periodograma.png)
+
+![Demonstração do efeito da promediação de Welch em ruído branco](item_g/welch_ruido_branco.png)
+
+![Espectro de Welch das séries original, selecionada e NN](item_g/espectro_welch.png)
+
+![Espectro de Welch da série NN para diferentes durações de pedaço](item_g/welch_tamanho_pedaco_nn.png)
+
+![Espectro AR das séries original, selecionada e NN](item_g/espectro_ar.png)
+
+![Efeito da ordem do modelo AR e critério de Akaike](item_g/ordem_ar_aic.png)
+
+## Documentação do repositório
+
+Foi criado um documento complementar, referenciado na descrição do projeto, que lista para cada item as funções de bibliotecas utilizadas e descreve brevemente as funções implementadas. O relatório mantém a descrição da metodologia em prosa, independente do código.

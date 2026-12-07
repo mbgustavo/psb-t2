@@ -8,6 +8,9 @@ from item_a import utils as utils_a
 from item_b import utils as utils_b
 from item_c import utils as utils_c
 from item_d import utils as utils_d
+from item_e import utils as utils_e
+from item_f import utils as utils_f
+from item_g import utils as utils_g
 
 # Item a do trabalho: interpolar o sinal de ECG de 1000 para 4000 amostras/s e plotar o gráfico.
 arquivo_entrada = "ECG_XYZ.txt(fs=1000Hz)"
@@ -184,4 +187,204 @@ print(
     "Item d concluído: "
     f"{medidas_qt['QT_ms'].notna().sum()} medidas QT válidas de "
     f"{len(medidas_qt)} tentativas nos três canais."
+)
+
+# Item e: estatísticas do RR original e filtrado por média móvel de 3 termos,
+# nos 5 minutos e em janelas de 1 minuto, com o atraso do filtro corrigido.
+diretorio_item_e = Path("item_e")
+diretorio_item_e.mkdir(parents=True, exist_ok=True)
+quantidade_termos_media_movel = 3
+tempos_rr = intervalos_rr["TempoMedio_s"].to_numpy()
+valores_rr = intervalos_rr["IntervaloRR_ms"].to_numpy()
+rr_filtrado, tempos_rr_filtrado, tempos_rr_filtrado_sem_correcao = (
+    utils_e.filtrar_media_movel(valores_rr, tempos_rr, quantidade_termos_media_movel)
+)
+pd.DataFrame(
+    {"TempoMedio_s": tempos_rr_filtrado, "IntervaloRRFiltrado_ms": rr_filtrado}
+).to_csv(diretorio_item_e / "intervalos_rr_filtrados.csv", index=False)
+estatisticas_rr = utils_e.calcular_estatisticas_por_janela(
+    {
+        "original": (tempos_rr, valores_rr),
+        "filtrado": (tempos_rr_filtrado, rr_filtrado),
+    }
+)
+estatisticas_rr.to_csv(diretorio_item_e / "estatisticas_rr.csv", index=False)
+utils_e.plotar_rr_filtrado(
+    tempos_rr,
+    valores_rr,
+    rr_filtrado,
+    tempos_rr_filtrado,
+    tempos_rr_filtrado_sem_correcao,
+    quantidade_termos_media_movel,
+    diretorio_item_e / "RR_original_e_filtrado.png",
+)
+print(
+    "Item e concluído: "
+    f"{len(valores_rr)} intervalos RR originais e {len(rr_filtrado)} filtrados."
+)
+
+# Item f: selecionar os intervalos RR na faixa M - 2σ < RR < M + 2σ, com M e σ
+# calculados nos 5 minutos, para o RR original e para o filtrado do item e.
+diretorio_item_f = Path("item_f")
+diretorio_item_f.mkdir(parents=True, exist_ok=True)
+quantidade_desvios = 2
+series_item_f = {
+    "original": (tempos_rr, valores_rr),
+    "filtrado": (tempos_rr_filtrado, rr_filtrado),
+}
+resumo_selecao, mascaras_selecao = utils_f.resumir_selecao(series_item_f, quantidade_desvios)
+resumo_selecao.to_csv(diretorio_item_f / "resumo_selecao_rr.csv", index=False)
+selecao_original = mascaras_selecao["original"]
+intervalos_rr.assign(SelecionadoFaixa2Desvios=selecao_original).to_csv(
+    diretorio_item_f / "intervalos_rr_selecao.csv", index=False
+)
+utils_f.plotar_selecao(
+    series_item_f,
+    mascaras_selecao,
+    resumo_selecao,
+    quantidade_desvios,
+    diretorio_item_f / "RR_selecao_2_desvios.png",
+)
+print(
+    "Item f concluído: "
+    f"{int(selecao_original.sum())} de {len(selecao_original)} intervalos RR originais selecionados."
+)
+
+# Item g: espectro de frequências do RR original e do selecionado no item f,
+# comparados também com a série NN (só os intervalos ectópicos removidos).
+diretorio_item_g = Path("item_g")
+diretorio_item_g.mkdir(parents=True, exist_ok=True)
+frequencia_tacograma = 4.0  # Hz
+duracao_pedaco_welch = 128  # s; ~2 min é o mínimo prático para a faixa LF
+duracao_pedaco_demonstracao = 64  # s; só para a demonstração com ruído branco
+ordem_ar = 24  # menor AIC entre as ordens testadas
+ordens_testadas_ar = [8, 12, 16, 20, 24, 32, 48, 64]
+
+ectopicos = utils_g.identificar_ectopicos(valores_rr)
+series_item_g = {
+    "original": (tempos_rr, valores_rr),
+    "selecionado": (tempos_rr[selecao_original], valores_rr[selecao_original]),
+    "NN": (tempos_rr[~ectopicos], valores_rr[~ectopicos]),
+}
+tempos_uniformes, rr_reamostrado = utils_g.reamostrar_series(series_item_g, frequencia_tacograma)
+pd.DataFrame({"Tempo_s": tempos_uniformes, **{f"RR_{nome}_ms": valores for nome, valores in rr_reamostrado.items()}}).to_csv(
+    diretorio_item_g / "rr_reamostrado_4Hz.csv", index=False
+)
+utils_g.plotar_reamostragem(
+    tempos_uniformes,
+    rr_reamostrado,
+    series_item_g,
+    (tempos_rr[~selecao_original], valores_rr[~selecao_original]),
+    diretorio_item_g / "RR_reamostrado_4Hz.png",
+)
+
+# Periodograma, Welch e AR das três séries, com as potências por faixa.
+espectros_periodograma = {
+    nome: utils_g.calcular_periodograma(valores, frequencia_tacograma)
+    for nome, valores in rr_reamostrado.items()
+}
+espectros_welch = {}
+for nome, valores in rr_reamostrado.items():
+    frequencias, densidade, _ = utils_g.calcular_welch(valores, frequencia_tacograma, duracao_pedaco_welch)
+    espectros_welch[nome] = (frequencias, densidade)
+frequencias_ar = np.linspace(0, frequencia_tacograma / 2, 2001)
+espectros_ar = {}
+for nome, valores in rr_reamostrado.items():
+    coeficientes_ar, variancia_erro_ar = utils_g.estimar_ar_yule_walker(valores, ordem_ar)
+    espectros_ar[nome] = (
+        frequencias_ar,
+        utils_g.calcular_psd_ar(coeficientes_ar, variancia_erro_ar, frequencia_tacograma, frequencias_ar),
+    )
+linhas_potencias = []
+for metodo, espectros in [
+    ("Periodograma", espectros_periodograma),
+    (f"Welch {duracao_pedaco_welch} s", espectros_welch),
+    (f"AR p={ordem_ar}", espectros_ar),
+]:
+    for nome, (frequencias, densidade) in espectros.items():
+        linhas_potencias.append(
+            {
+                "Metodo": metodo,
+                "Serie": nome,
+                **utils_g.calcular_potencias_faixas(frequencias, densidade),
+                "VarianciaSinal_ms2": np.var(rr_reamostrado[nome]),
+            }
+        )
+potencias_espectrais = pd.DataFrame(linhas_potencias)
+potencias_espectrais.to_csv(diretorio_item_g / "potencias_espectrais.csv", index=False)
+
+# Efeito do tamanho do pedaço do Welch na série NN.
+welch_tamanhos_nn = {
+    duracao: utils_g.calcular_welch(rr_reamostrado["NN"], frequencia_tacograma, duracao)
+    for duracao in (32, 64, 128)
+}
+linhas_tamanhos = [
+    {
+        "Metodo": f"Welch {duracao} s",
+        "Pedacos": pedacos,
+        "ResolucaoFrequencia_Hz": frequencias[1],
+        **utils_g.calcular_potencias_faixas(frequencias, densidade),
+    }
+    for duracao, (frequencias, densidade, pedacos) in welch_tamanhos_nn.items()
+]
+linhas_tamanhos.append(
+    {
+        "Metodo": "Periodograma",
+        "Pedacos": 1,
+        "ResolucaoFrequencia_Hz": espectros_periodograma["NN"][0][1],
+        **utils_g.calcular_potencias_faixas(*espectros_periodograma["NN"]),
+    }
+)
+pd.DataFrame(linhas_tamanhos).to_csv(diretorio_item_g / "welch_tamanho_pedaco_nn.csv", index=False)
+
+# Escolha da ordem do AR pelo critério de Akaike.
+aic_por_serie = {
+    nome: utils_g.calcular_aic(valores, ordens_testadas_ar)
+    for nome, valores in rr_reamostrado.items()
+}
+pd.DataFrame({"Ordem": ordens_testadas_ar, **{f"AIC_{nome}": aic for nome, aic in aic_por_serie.items()}}).to_csv(
+    diretorio_item_g / "aic_ordem_ar.csv", index=False
+)
+
+utils_g.plotar_espectros(
+    espectros_periodograma,
+    "Periodograma do RR reamostrado (escala linear)",
+    diretorio_item_g / "espectro_periodograma.png",
+)
+utils_g.plotar_espectros(
+    espectros_welch,
+    f"Welch: pedaços de {duracao_pedaco_welch} s, janela de Hann, 50% de sobreposição",
+    diretorio_item_g / "espectro_welch.png",
+    espectros_fundo={"NN": espectros_periodograma["NN"]},
+)
+utils_g.plotar_espectros(
+    espectros_ar,
+    f"Espectro AR (Yule-Walker, p = {ordem_ar}); linhas finas: Welch {duracao_pedaco_welch} s",
+    diretorio_item_g / "espectro_ar.png",
+    espectros_fundo=espectros_welch,
+)
+demonstracao_ruido = utils_g.plotar_demonstracao_ruido_branco(
+    len(tempos_uniformes),
+    frequencia_tacograma,
+    duracao_pedaco_demonstracao,
+    diretorio_item_g / "welch_ruido_branco.png",
+)
+utils_g.plotar_tamanhos_pedaco(
+    espectros_periodograma["NN"],
+    welch_tamanhos_nn,
+    diretorio_item_g / "welch_tamanho_pedaco_nn.png",
+)
+utils_g.plotar_ordem_ar(
+    rr_reamostrado["NN"],
+    frequencia_tacograma,
+    [8, 16, ordem_ar, 64],
+    espectros_periodograma["NN"],
+    ordens_testadas_ar,
+    aic_por_serie,
+    diretorio_item_g / "ordem_ar_aic.png",
+)
+print(
+    "Item g concluído: "
+    f"{int(ectopicos.sum())} intervalos ectópicos identificados; espectros de "
+    f"{len(rr_reamostrado)} séries por periodograma, Welch e AR."
 )
