@@ -154,8 +154,6 @@ Outra limitação é que o próprio valor atípico infla o desvio-padrão e alar
 
 No RR filtrado, a faixa é mais estreita porque a média móvel reduz o desvio-padrão, e por isso mais valores são removidos, embora o sinal seja mais suave. A extrassístole, espalhada pelo filtro em três valores vizinhos, continua presente e é removida, assim como trechos de variação lenta que nada têm de anômalo.
 
-Também foi testada a seleção com média e desvio-padrão calculados em cada minuto. Ela removeu mais intervalos que a versão de 5 minutos, pois nos minutos sem eventos atípicos o desvio-padrão é menor e a faixa se estreita, e foi descartada.
-
 ![Seleção dos intervalos RR original e filtrado na faixa de dois desvios-padrão](item_f/RR_selecao_2_desvios.png)
 
 ## Item g — Espectro de frequências das séries RR
@@ -164,7 +162,7 @@ Também foi testada a seleção com média e desvio-padrão calculados em cada m
 
 ### Metodologia
 
-Foram analisadas três séries: o RR original, com os 292 intervalos; o RR selecionado no item f, com os 283 intervalos dentro da faixa M<sub>RR</sub> ± 2σ; e, como referência adicional, a série NN (normal-a-normal), da qual foram removidos apenas os intervalos associados a batimentos ectópicos. Um intervalo foi considerado ectópico quando diferia mais de 20% da mediana dos 11 intervalos centrados nele, critério que identificou somente os dois intervalos da extrassístole (705,3 e 1294,7 ms). A série NN foi incluída porque a regra do item f é puramente estatística e também remove variações fisiológicas.
+Foram analisadas três séries: o RR original, com os 292 intervalos; o RR selecionado no item f, com os 283 intervalos dentro da faixa M<sub>RR</sub> ± 2σ; e, como referência adicional, a série NN (normal-a-normal), da qual foram removidos apenas os intervalos associados a batimentos ectópicos. Um intervalo foi considerado ectópico quando diferia mais de 20% da mediana dos 11 intervalos centrados nele, critério que identificou somente os dois intervalos da extrassístole (705,3 e 1294,7 ms). A tolerância de 20% e a vizinhança de 11 intervalos foram escolhidas pelo grupo, por serem da ordem dos critérios usados em análise de variabilidade da frequência cardíaca, e validadas apenas por inspeção do registro: neste registro, os dois intervalos da extrassístole se afastam cerca de 30% da mediana local, enquanto nenhum intervalo sinusal passa de 11%. A série NN foi incluída porque a regra do item f é puramente estatística e também remove variações fisiológicas.
 
 Como a série RR tem uma amostra por batimento, com espaçamento irregular no tempo, cada série foi reamostrada numa grade uniforme de 4 Hz por interpolação por spline cúbica, com SciPy. A spline passa por todos os pontos e preenche as lacunas deixadas pelos intervalos removidos. A grade foi restrita ao trecho comum às três séries, de 0,615 a 297,615 s, totalizando 1189 amostras, sem extrapolação. A frequência de 4 Hz fica bem acima do dobro da maior frequência de interesse, 0,40 Hz.
 
@@ -174,7 +172,7 @@ Foram usados três estimadores:
 
 - **Periodograma:** quadrado do módulo da FFT do registro inteiro, calculada com NumPy, sem janela. A resolução é de 1/297 s ≈ 0,0034 Hz, mas cada barra é uma estimativa isolada e, por isso, muito ruidosa.
 - **Welch:** o sinal é dividido em pedaços com janela de Hann e 50% de sobreposição, o periodograma de cada pedaço é calculado e os resultados são promediados, com SciPy. A promediação reduz o ruído da estimativa aproximadamente com a raiz do número de pedaços, ao custo da resolução, que passa a ser o inverso da duração do pedaço. Foram usados pedaços de 128 s, resultando em 3 pedaços e resolução de 0,0078 Hz.
-- **Autorregressivo (AR):** o sinal é modelado como x[n] = a<sub>1</sub>·x[n−1] + … + a<sub>p</sub>·x[n−p] + e[n], com e[n] ruído branco. Os coeficientes foram estimados pelas equações de Yule-Walker, um sistema linear com matriz de Toeplitz montado a partir da autocorrelação do sinal, resolvido com SciPy. O modelo equivale a ruído branco passando por um filtro só de polos, e o espectro é dado por 2σ²·|H(f)|²/f<sub>s</sub>, em que σ² é a variância do erro de previsão. A ordem foi escolhida pelo critério de informação de Akaike, AIC = N·ln(σ²) + 2p, que equilibra a qualidade do ajuste com o número de parâmetros, testando as ordens 8, 12, 16, 20, 24, 32, 48 e 64.
+- **Autorregressivo (AR):** o sinal é modelado como x[n] = a<sub>1</sub>·x[n−1] + … + a<sub>p</sub>·x[n−p] + e[n], com e[n] ruído branco. Os coeficientes foram estimados pelas equações de Yule-Walker, um sistema linear com matriz de Toeplitz montado a partir da autocorrelação do sinal, resolvido com SciPy. A autocorrelação foi estimada com divisão pelo número total de amostras (estimador enviesado), o que garante um modelo estável. O modelo equivale a ruído branco passando por um filtro só de polos, e o espectro é dado por 2σ²·|H(f)|²/f<sub>s</sub>, em que σ² é a variância do erro de previsão. A ordem foi escolhida pelo critério de informação de Akaike, AIC = N·ln(σ²) + 2p, que equilibra a qualidade do ajuste com o número de parâmetros, testando as ordens 8, 12, 16, 20, 24, 32, 48 e 64.
 
 A duração dos pedaços do Welch foi escolhida em função da faixa LF, cuja menor frequência, 0,04 Hz, corresponde a ciclos de 25 s. A recomendação mais rígida da literatura é que a janela de análise dure cerca de dez vezes o período da menor frequência de interesse, isto é, 250 s, o que nenhum pedaço de um registro de 5 minutos satisfaz; somente o registro inteiro, com cerca de doze ciclos, a atende. O mínimo prático usualmente citado para a faixa LF é de cerca de 2 minutos, atendido pelos pedaços de 128 s, que contêm cerca de cinco ciclos de 25 s. Para quantificar o compromisso, o Welch da série NN foi também calculado com pedaços de 32 e 64 s.
 
@@ -207,7 +205,7 @@ O efeito da duração dos pedaços do Welch na série NN foi:
 | Welch 128 s | 3 | 0,008 | 5,1 | 485,1 | 368,9 | 1,31 |
 | Periodograma | 1 | 0,003 | 11,9 | 512,5 | 388,4 | 1,32 |
 
-O menor AIC ocorreu na ordem 24 para as séries selecionada e NN e na ordem 12 para o RR original. A ordem 24 foi adotada para as três séries, por uniformidade. As áreas dos espectros AR (1924,5, 1719,7 e 1552,7 ms²) diferiram menos de 1% das variâncias das séries.
+O menor AIC ocorreu na ordem 24 para as séries selecionada e NN e na ordem 12 para o RR original. A ordem 24 foi adotada para as três séries, por uniformidade. O AIC foi calculado sobre o sinal reamostrado a 4 Hz, em que amostras vizinhas são produzidas pela spline e são fortemente correlacionadas; o número efetivo de observações independentes é bem menor que 1189, o que tende a favorecer ordens mais altas. A ordem escolhida deve, portanto, ser vista como indicativa, e foi confirmada pela inspeção dos espectros para diferentes ordens. As áreas dos espectros AR (1924,5, 1719,7 e 1552,7 ms²) diferiram menos de 1% das variâncias das séries.
 
 ### Análise
 
@@ -234,3 +232,7 @@ O modelo AR usa o registro inteiro de uma vez e ainda assim produz uma curva lis
 ![Espectro AR das séries original, selecionada e NN](item_g/espectro_ar.png)
 
 ![Efeito da ordem do modelo AR e critério de Akaike](item_g/ordem_ar_aic.png)
+
+## Documentação do repositório
+
+Foi criado um documento complementar, referenciado na descrição do projeto, que lista para cada item as funções de bibliotecas utilizadas e descreve brevemente as funções implementadas. O relatório mantém a descrição da metodologia em prosa, independente do código.

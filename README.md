@@ -10,6 +10,7 @@ Este repositório contém o trabalho cujos enunciados estão no arquivo **`PDS_H
 - `PDS_Homework202xB.pdf`: enunciados do trabalho.
 - `ECG_XYZ.txt(fs=1000Hz)`: dados originais do sinal de ECG.
 - `RELATORIO.md`: Relatório do que foi feito no trabalho.
+- `IMPLEMENTACAO.md`: funções de bibliotecas utilizadas e descrição das funções implementadas em cada item.
 
 À medida que novos itens forem implementados, suas funções e arquivos de resultado devem ficar em pastas próprias, seguindo o padrão `item_X/`.
 
