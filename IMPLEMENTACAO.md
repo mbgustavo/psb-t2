@@ -171,11 +171,7 @@ Este documento complementa o [`RELATORIO.md`](RELATORIO.md), que descreve a meto
 
 ## Item g — Espectro de frequências das séries RR
 
-**1. `identificar_ectopicos`**: marca os intervalos que diferem mais de 20% da mediana local.  
-→ define a série NN (só a extrassístole removida).  
-• `scipy.ndimage.median_filter(x, size=11)`: mediana dos 11 vizinhos de cada intervalo.
-
-**2. `reamostrar_series`**: interpola as séries numa grade uniforme comum.  
+**1. `reamostrar_series`**: interpola o RR original e o selecionado no item f numa grade uniforme comum.  
 → gera o tacograma a 4 Hz, exigido pela FFT.  
 ⇒ tabela `rr_reamostrado_4Hz.csv`.  
 • `scipy.interpolate.CubicSpline`: spline cúbica que passa pelos pontos (tempo, RR).  
@@ -183,47 +179,39 @@ Este documento complementa o [`RELATORIO.md`](RELATORIO.md), que descreve a meto
 
 &emsp;&emsp;⇒ **`plotar_reamostragem`**: tacograma reamostrado e trecho ampliado, mostrando como a spline preenche os buracos (`RR_reamostrado_4Hz.png`).
 
-**3. `calcular_periodograma`**: quadrado da FFT do registro inteiro, normalizado.  
-→ espectro "cru" das três séries.  
+**2. `calcular_periodograma`**: quadrado da FFT do registro inteiro, normalizado.  
+→ espectro "cru" das duas séries.  
 • `np.fft.rfft` / `np.fft.rfftfreq`: FFT de sinal real e o eixo de frequências.
 
 &emsp;&emsp;⇒ **`plotar_espectros`**: espectros sobrepostos em escala linear e logarítmica (`espectro_periodograma.png`).
 
-**4. `calcular_welch`**: espectro de Welch para uma duração de pedaço.  
-→ espectro principal das três séries (pedaços de 128 s).  
+**3. `calcular_welch`**: espectro de Welch para uma duração de pedaço.  
+→ espectro principal das duas séries (pedaços de 128 s).  
 • `scipy.signal.welch(..., window="hann", nperseg=..., noverlap=...)`: corta em pedaços com janela de Hann e promedia os periodogramas.
 
 &emsp;&emsp;⇒ **`plotar_espectros`**: (acima) (`espectro_welch.png`).
 
 &emsp;&emsp;⇒ **`plotar_demonstracao_ruido_branco`**: periodograma e Welch de um ruído branco de espectro conhecido, mostrando o efeito da promediação (`welch_ruido_branco.png`).
 
-**5. `estimar_ar_yule_walker`**: coeficientes do modelo AR a partir da autocorrelação.  
+**4. `estimar_ar_yule_walker`**: coeficientes do modelo AR a partir da autocorrelação.  
 → ajusta o modelo AR de ordem 24.  
 • `scipy.linalg.solve_toeplitz`: resolve o sistema de Yule-Walker (matriz de diagonais constantes).
 
 &emsp;&emsp;↳ **`calcular_psd_ar`**: densidade espectral do modelo AR.  
-&emsp;&emsp;→ espectro AR das três séries.  
+&emsp;&emsp;→ espectro AR das duas séries.  
 &emsp;&emsp;• `scipy.signal.freqz([1], A)`: resposta em frequência do filtro só de polos.
 
 &emsp;&emsp;⇒ **`plotar_espectros`**: (acima) (`espectro_ar.png`).
 
-**6. `calcular_potencias_faixas`**: área do espectro em cada faixa.  
+**5. `calcular_potencias_faixas`**: área do espectro em cada faixa.  
 → potências VLF, LF e HF e a razão LF/HF de cada método e série.  
 ⇒ tabela `potencias_espectrais.csv`.
 
-**7. `calcular_welch`** na série NN, com pedaços de 32, 64 e 128 s: (acima).  
-→ estuda o efeito do tamanho do pedaço.  
-⇒ tabela `welch_tamanho_pedaco_nn.csv`.
-
-&emsp;&emsp;↳ **`calcular_potencias_faixas`**: (acima).
-
-&emsp;&emsp;⇒ **`plotar_tamanhos_pedaco`**: espectros da série NN para os três tamanhos (`welch_tamanho_pedaco_nn.png`).
-
-**8. `calcular_aic`**: critério de Akaike para várias ordens.  
+**6. `calcular_aic`**: critério de Akaike para várias ordens.  
 → justifica a escolha da ordem do AR.  
 ⇒ tabela `aic_ordem_ar.csv`.  
 • `np.log`: termo N·ln(σ²).
 
 &emsp;&emsp;↳ **`estimar_ar_yule_walker`**: (acima).
 
-&emsp;&emsp;⇒ **`plotar_ordem_ar`**: espectros AR da série NN para várias ordens e curvas de AIC (`ordem_ar_aic.png`).
+&emsp;&emsp;⇒ **`plotar_ordem_ar`**: espectros AR da série selecionada para várias ordens e curvas de AIC das duas séries (`ordem_ar_aic.png`).

@@ -250,8 +250,7 @@ print(
     f"{int(selecao_original.sum())} de {len(selecao_original)} intervalos RR originais selecionados."
 )
 
-# Item g: espectro de frequências do RR original e do selecionado no item f,
-# comparados também com a série NN (só os intervalos ectópicos removidos).
+# Item g: comparar os espectros do RR original e do selecionado no item f.
 diretorio_item_g = Path("item_g")
 diretorio_item_g.mkdir(parents=True, exist_ok=True)
 frequencia_tacograma = 4.0  # Hz
@@ -260,11 +259,9 @@ duracao_pedaco_demonstracao = 64  # s; só para a demonstração com ruído bran
 ordem_ar = 24  # menor AIC entre as ordens testadas
 ordens_testadas_ar = [8, 12, 16, 20, 24, 32, 48, 64]
 
-ectopicos = utils_g.identificar_ectopicos(valores_rr)
 series_item_g = {
     "original": (tempos_rr, valores_rr),
     "selecionado": (tempos_rr[selecao_original], valores_rr[selecao_original]),
-    "NN": (tempos_rr[~ectopicos], valores_rr[~ectopicos]),
 }
 tempos_uniformes, rr_reamostrado = utils_g.reamostrar_series(series_item_g, frequencia_tacograma)
 pd.DataFrame({"Tempo_s": tempos_uniformes, **{f"RR_{nome}_ms": valores for nome, valores in rr_reamostrado.items()}}).to_csv(
@@ -278,7 +275,7 @@ utils_g.plotar_reamostragem(
     diretorio_item_g / "RR_reamostrado_4Hz.png",
 )
 
-# Periodograma, Welch e AR das três séries, com as potências por faixa.
+# Periodograma, Welch e AR das duas séries, com as potências por faixa.
 espectros_periodograma = {
     nome: utils_g.calcular_periodograma(valores, frequencia_tacograma)
     for nome, valores in rr_reamostrado.items()
@@ -313,30 +310,6 @@ for metodo, espectros in [
 potencias_espectrais = pd.DataFrame(linhas_potencias)
 potencias_espectrais.to_csv(diretorio_item_g / "potencias_espectrais.csv", index=False)
 
-# Efeito do tamanho do pedaço do Welch na série NN.
-welch_tamanhos_nn = {
-    duracao: utils_g.calcular_welch(rr_reamostrado["NN"], frequencia_tacograma, duracao)
-    for duracao in (32, 64, 128)
-}
-linhas_tamanhos = [
-    {
-        "Metodo": f"Welch {duracao} s",
-        "Pedacos": pedacos,
-        "ResolucaoFrequencia_Hz": frequencias[1],
-        **utils_g.calcular_potencias_faixas(frequencias, densidade),
-    }
-    for duracao, (frequencias, densidade, pedacos) in welch_tamanhos_nn.items()
-]
-linhas_tamanhos.append(
-    {
-        "Metodo": "Periodograma",
-        "Pedacos": 1,
-        "ResolucaoFrequencia_Hz": espectros_periodograma["NN"][0][1],
-        **utils_g.calcular_potencias_faixas(*espectros_periodograma["NN"]),
-    }
-)
-pd.DataFrame(linhas_tamanhos).to_csv(diretorio_item_g / "welch_tamanho_pedaco_nn.csv", index=False)
-
 # Escolha da ordem do AR pelo critério de Akaike.
 aic_por_serie = {
     nome: utils_g.calcular_aic(valores, ordens_testadas_ar)
@@ -355,7 +328,7 @@ utils_g.plotar_espectros(
     espectros_welch,
     f"Welch: pedaços de {duracao_pedaco_welch} s, janela de Hann, 50% de sobreposição",
     diretorio_item_g / "espectro_welch.png",
-    espectros_fundo={"NN": espectros_periodograma["NN"]},
+    espectros_fundo=espectros_periodograma,
 )
 utils_g.plotar_espectros(
     espectros_ar,
@@ -369,22 +342,17 @@ demonstracao_ruido = utils_g.plotar_demonstracao_ruido_branco(
     duracao_pedaco_demonstracao,
     diretorio_item_g / "welch_ruido_branco.png",
 )
-utils_g.plotar_tamanhos_pedaco(
-    espectros_periodograma["NN"],
-    welch_tamanhos_nn,
-    diretorio_item_g / "welch_tamanho_pedaco_nn.png",
-)
 utils_g.plotar_ordem_ar(
-    rr_reamostrado["NN"],
+    rr_reamostrado["selecionado"],
     frequencia_tacograma,
     [8, 16, ordem_ar, 64],
-    espectros_periodograma["NN"],
+    espectros_periodograma["selecionado"],
     ordens_testadas_ar,
     aic_por_serie,
     diretorio_item_g / "ordem_ar_aic.png",
 )
 print(
     "Item g concluído: "
-    f"{int(ectopicos.sum())} intervalos ectópicos identificados; espectros de "
+    f"espectros de "
     f"{len(rr_reamostrado)} séries por periodograma, Welch e AR."
 )

@@ -6,7 +6,6 @@ import pandas as pd
 from matplotlib.ticker import FuncFormatter, MultipleLocator
 from scipy.interpolate import CubicSpline
 from scipy.linalg import solve_toeplitz
-from scipy.ndimage import median_filter
 from scipy.signal import freqz, welch
 
 from item_c.utils import formatar_minutos_segundos
@@ -14,28 +13,7 @@ from item_c.utils import formatar_minutos_segundos
 # Faixas clássicas da variabilidade da frequência cardíaca, em hertz.
 FAIXAS_VFC = {"VLF": (0.0, 0.04), "LF": (0.04, 0.15), "HF": (0.15, 0.40)}
 CORES_FAIXAS = {"VLF": "tab:gray", "LF": "tab:orange", "HF": "tab:purple"}
-CORES_SERIES = {"original": "tab:gray", "selecionado": "tab:blue", "NN": "tab:green"}
-
-
-def identificar_ectopicos(intervalos_rr_ms, tamanho_vizinhanca=11, tolerancia=0.2):
-    """Marca intervalos RR que se afastam demais da mediana local.
-
-    Um intervalo é considerado associado a batimento ectópico quando difere
-    mais que ``tolerancia`` (fração) da mediana dos ``tamanho_vizinhanca``
-    intervalos centrados nele. Uma extrassístole produz um par curto-longo,
-    e os dois intervalos são marcados.
-
-    Args:
-        intervalos_rr_ms: Vetor dos intervalos RR, em milissegundos.
-        tamanho_vizinhanca: Número ímpar de intervalos da mediana local.
-        tolerancia: Desvio relativo máximo aceito em relação à mediana local.
-
-    Returns:
-        Máscara booleana que indica os intervalos ectópicos.
-    """
-    intervalos_rr_ms = np.asarray(intervalos_rr_ms, dtype=float)
-    mediana_local = median_filter(intervalos_rr_ms, size=tamanho_vizinhanca, mode="nearest")
-    return np.abs(intervalos_rr_ms - mediana_local) > tolerancia * mediana_local
+CORES_SERIES = {"original": "tab:gray", "selecionado": "tab:blue"}
 
 
 def reamostrar_series(series, frequencia_amostragem=4.0):
@@ -244,7 +222,7 @@ def plotar_reamostragem(tempos_uniformes, reamostradas, series, removidos, arqui
     fig, eixos = plt.subplots(2, 1, figsize=(11, 8), constrained_layout=True)
     for nome, valores in reamostradas.items():
         eixos[0].plot(tempos_uniformes, valores, color=CORES_SERIES[nome], linewidth=0.8,
-                      linestyle="--" if nome == "NN" else "-", label=f"{nome} reamostrado")
+                      label=f"{nome} reamostrado")
     eixos[0].plot(tempos_removidos, valores_removidos, "o", color="tab:red", markersize=5,
                   label="RR removidos no item f")
     eixos[0].set_title("Tacograma reamostrado a 4 Hz por spline cúbica")
@@ -292,8 +270,7 @@ def plotar_espectros(espectros, titulo, arquivo, espectros_fundo=None, limite_fr
         for nome, (frequencias, densidade) in (espectros_fundo or {}).items():
             eixo.plot(frequencias, densidade, color=CORES_SERIES[nome], linewidth=0.6, alpha=0.4)
         for nome, (frequencias, densidade) in espectros.items():
-            eixo.plot(frequencias, densidade, color=CORES_SERIES[nome], linewidth=1.5,
-                      linestyle="--" if nome == "NN" else "-", label=nome)
+            eixo.plot(frequencias, densidade, color=CORES_SERIES[nome], linewidth=1.5, label=nome)
         eixo.set_yscale(escala)
         eixo.set_ylabel("PSD (ms²/Hz)")
         eixo.grid(True, alpha=0.3)
@@ -350,41 +327,12 @@ def plotar_demonstracao_ruido_branco(quantidade_amostras, frequencia_amostragem,
     }
 
 
-def plotar_tamanhos_pedaco(espectro_periodograma, espectros_welch, arquivo):
-    """Salva o espectro de Welch de uma série para vários tamanhos de pedaço.
-
-    Args:
-        espectro_periodograma: Tupla (frequências, densidade) do periodograma.
-        espectros_welch: Dicionário de duração do pedaço (s) para tupla
-            (frequências, densidade, quantidade de pedaços).
-        arquivo: Caminho do PNG a ser gravado.
-    """
-    cores = ["tab:red", "tab:orange", "tab:blue", "tab:purple"]
-    fig, eixo = plt.subplots(figsize=(11, 5), constrained_layout=True)
-    _marcar_faixas(eixo)
-    eixo.plot(*espectro_periodograma, color="tab:gray", linewidth=0.5, alpha=0.6,
-              label="periodograma do registro inteiro")
-    for cor, (duracao, (frequencias, densidade, pedacos)) in zip(cores, espectros_welch.items()):
-        eixo.plot(frequencias, densidade, "o-", color=cor, markersize=3, linewidth=1.3,
-                  label=f"Welch {duracao:.0f} s ({pedacos} pedaços, Δf = {frequencias[1]:.3f} Hz)")
-    eixo.set_yscale("log")
-    eixo.set_xlim(0, 0.5)
-    eixo.set_ylim(1e1, 1e5)
-    eixo.set_title("Série NN: espectro de Welch para diferentes tamanhos de pedaço")
-    eixo.set_xlabel("Frequência (Hz)")
-    eixo.set_ylabel("PSD (ms²/Hz)")
-    eixo.legend(loc="upper right", fontsize=8)
-    eixo.grid(True, alpha=0.3)
-    fig.savefig(arquivo, dpi=220)
-    plt.close(fig)
-
-
 def plotar_ordem_ar(sinal, frequencia_amostragem, ordens_exemplo, espectro_periodograma,
                     ordens_aic, aic_por_serie, arquivo):
     """Salva o efeito da ordem do modelo AR e as curvas de AIC.
 
     Args:
-        sinal: Série NN reamostrada.
+        sinal: Série RR reamostrada usada para ilustrar o efeito da ordem.
         frequencia_amostragem: Frequência de amostragem, em hertz.
         ordens_exemplo: Ordens desenhadas no painel de espectros.
         espectro_periodograma: Tupla (frequências, densidade) do periodograma.
@@ -398,7 +346,7 @@ def plotar_ordem_ar(sinal, frequencia_amostragem, ordens_exemplo, espectro_perio
                               gridspec_kw={"width_ratios": [3, 1]})
     _marcar_faixas(eixos[0])
     eixos[0].plot(*espectro_periodograma, color="tab:gray", linewidth=0.5, alpha=0.5,
-                  label="periodograma NN")
+                  label="periodograma da série selecionada")
     for cor, ordem in zip(cores, ordens_exemplo):
         coeficientes, variancia_erro = estimar_ar_yule_walker(sinal, ordem)
         eixos[0].plot(frequencias, calcular_psd_ar(coeficientes, variancia_erro,
@@ -407,7 +355,7 @@ def plotar_ordem_ar(sinal, frequencia_amostragem, ordens_exemplo, espectro_perio
     eixos[0].set_yscale("log")
     eixos[0].set_xlim(0, 0.5)
     eixos[0].set_ylim(1e1, 1e5)
-    eixos[0].set_title("Série NN: efeito da ordem do modelo AR")
+    eixos[0].set_title("Série selecionada: efeito da ordem do modelo AR")
     eixos[0].set_xlabel("Frequência (Hz)")
     eixos[0].set_ylabel("PSD (ms²/Hz)")
     eixos[0].legend(loc="upper right", fontsize=8)
