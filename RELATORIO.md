@@ -127,9 +127,36 @@ A correção do atraso não altera os valores filtrados, apenas os instantes a q
 
 ![Intervalos RR original e filtrado por média móvel de 3 termos, trecho ampliado e resposta em frequência do filtro](item_e/RR_original_e_filtrado.png)
 
-## Item f
+## Item f — Seleção dos intervalos RR na faixa de dois desvios-padrão
 
-Ainda não implementado.
+> Selecione os intervalos RR para a faixa: M<sub>RR</sub> − 2σ < RR < M<sub>RR</sub> + 2σ;
+
+### Metodologia
+
+O símbolo da faixa no enunciado foi interpretado como σ, o desvio-padrão dos intervalos RR. A média M<sub>RR</sub> e o desvio-padrão amostral (divisão por N − 1) foram calculados sobre os 5 minutos inteiros, isto é, os mesmos valores da linha de 0 a 5 minutos do item e. Foram mantidos os intervalos estritamente dentro da faixa M<sub>RR</sub> ± 2σ. Para uma distribuição gaussiana, essa faixa contém cerca de 95% dos valores.
+
+A seleção foi aplicada ao RR original e, para comparação, ao RR filtrado pela média móvel de 3 termos do item e, cada um com a sua própria média e desvio-padrão. A série selecionada a partir do RR original é a utilizada no item g. Os cálculos foram feitos com NumPy.
+
+### Resultados
+
+| Série | M<sub>RR</sub> (ms) | σ (ms) | Faixa (ms) | Selecionados | Removidos | Média após (ms) | σ após (ms) |
+|---|---|---|---|---|---|---|---|
+| RR original | 1021,0 | 46,0 | 929,0 a 1113,1 | 283 | 9 | 1020,8 | 35,0 |
+| RR filtrado | 1021,0 | 33,1 | 954,8 a 1087,2 | 278 | 12 | 1020,7 | 27,6 |
+
+No RR original foram removidos os dois intervalos da extrassístole (705,3 e 1294,7 ms, perto de 0:35), seis intervalos normais logo após ela (900,0 e 899,7 ms, e quatro entre 1120,2 e 1168,3 ms, entre 0:37 e 0:45) e um intervalo de 914,0 ms perto de 3:04. No RR filtrado, os removidos se concentram no trecho da extrassístole e nos vales e picos lentos perto de 3:04, 3:58 e 4:26.
+
+### Análise
+
+A regra removeu a extrassístole, mas é puramente estatística e não distingue um batimento ectópico de uma variação fisiológica extrema. Os intervalos curtos seguidos de longos logo após a extrassístole correspondem à turbulência da frequência cardíaca, uma resposta reflexa normal ao batimento prematuro: o coração acelera brevemente e depois desacelera antes de voltar ao ritmo de base. Esses intervalos foram removidos apenas por estarem nos extremos da distribuição.
+
+Outra limitação é que o próprio valor atípico infla o desvio-padrão e alarga a faixa: o par de intervalos da extrassístole contribui de forma relevante para o σ de 46,0 ms. Com um σ menor, mais intervalos normais ficariam fora da faixa.
+
+No RR filtrado, a faixa é mais estreita porque a média móvel reduz o desvio-padrão, e por isso mais valores são removidos, embora o sinal seja mais suave. A extrassístole, espalhada pelo filtro em três valores vizinhos, continua presente e é removida, assim como trechos de variação lenta que nada têm de anômalo.
+
+Também foi testada a seleção com média e desvio-padrão calculados em cada minuto. Ela removeu mais intervalos que a versão de 5 minutos, pois nos minutos sem eventos atípicos o desvio-padrão é menor e a faixa se estreita, e foi descartada.
+
+![Seleção dos intervalos RR original e filtrado na faixa de dois desvios-padrão](item_f/RR_selecao_2_desvios.png)
 
 ## Item g
 

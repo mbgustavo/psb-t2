@@ -9,6 +9,7 @@ from item_b import utils as utils_b
 from item_c import utils as utils_c
 from item_d import utils as utils_d
 from item_e import utils as utils_e
+from item_f import utils as utils_f
 
 # Item a do trabalho: interpolar o sinal de ECG de 1000 para 4000 amostras/s e plotar o gráfico.
 arquivo_entrada = "ECG_XYZ.txt(fs=1000Hz)"
@@ -219,4 +220,31 @@ utils_e.plotar_rr_filtrado(
 print(
     "Item e concluído: "
     f"{len(valores_rr)} intervalos RR originais e {len(rr_filtrado)} filtrados."
+)
+
+# Item f: selecionar os intervalos RR na faixa M - 2σ < RR < M + 2σ, com M e σ
+# calculados nos 5 minutos, para o RR original e para o filtrado do item e.
+diretorio_item_f = Path("item_f")
+diretorio_item_f.mkdir(parents=True, exist_ok=True)
+quantidade_desvios = 2
+series_item_f = {
+    "original": (tempos_rr, valores_rr),
+    "filtrado": (tempos_rr_filtrado, rr_filtrado),
+}
+resumo_selecao, mascaras_selecao = utils_f.resumir_selecao(series_item_f, quantidade_desvios)
+resumo_selecao.to_csv(diretorio_item_f / "resumo_selecao_rr.csv", index=False)
+selecao_original = mascaras_selecao["original"]
+intervalos_rr.assign(SelecionadoFaixa2Desvios=selecao_original).to_csv(
+    diretorio_item_f / "intervalos_rr_selecao.csv", index=False
+)
+utils_f.plotar_selecao(
+    series_item_f,
+    mascaras_selecao,
+    resumo_selecao,
+    quantidade_desvios,
+    diretorio_item_f / "RR_selecao_2_desvios.png",
+)
+print(
+    "Item f concluído: "
+    f"{int(selecao_original.sum())} de {len(selecao_original)} intervalos RR originais selecionados."
 )
