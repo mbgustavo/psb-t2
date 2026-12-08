@@ -106,14 +106,14 @@ A média, o desvio-padrão, a variância e o valor RMS foram calculados para os 
 
 ### Resultados
 
-| Janela | N | Média (ms) | DP (ms) | Variância (ms²) | RMS (ms) | N filtr. | Média filtr. (ms) | DP filtr. (ms) | Variância filtr. (ms²) | RMS filtr. (ms) |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 0–5 min | 292 | 1021,0 | 46,0 | 2119,8 | 1022,1 | 290 | 1021,0 | 33,1 | 1095,9 | 1021,5 |
-| 0–1 min | 58 | 1026,8 | 73,2 | 5354,0 | 1029,3 | 57 | 1027,4 | 42,9 | 1841,0 | 1028,2 |
-| 1–2 min | 59 | 1030,3 | 31,1 | 967,4 | 1030,8 | 59 | 1029,9 | 23,7 | 560,8 | 1030,2 |
-| 2–3 min | 58 | 1021,3 | 33,2 | 1100,2 | 1021,9 | 58 | 1021,6 | 26,3 | 694,2 | 1021,9 |
-| 3–4 min | 59 | 1020,6 | 43,8 | 1916,0 | 1021,6 | 59 | 1020,5 | 38,3 | 1467,5 | 1021,2 |
-| 4–5 min | 58 | 1006,0 | 32,9 | 1080,1 | 1006,5 | 57 | 1005,4 | 25,2 | 632,8 | 1005,7 |
+| Janela  | N   | Média (ms) | DP (ms) | Variância (ms²) | RMS (ms) | N filtr. | Média filtr. (ms) | DP filtr. (ms) | Variância filtr. (ms²) | RMS filtr. (ms) |
+| ------- | --- | ---------- | ------- | --------------- | -------- | -------- | ----------------- | -------------- | ---------------------- | --------------- |
+| 0–5 min | 292 | 1021,0     | 46,0    | 2119,8          | 1022,1   | 290      | 1021,0            | 33,1           | 1095,9                 | 1021,5          |
+| 0–1 min | 58  | 1026,8     | 73,2    | 5354,0          | 1029,3   | 57       | 1027,4            | 42,9           | 1841,0                 | 1028,2          |
+| 1–2 min | 59  | 1030,3     | 31,1    | 967,4           | 1030,8   | 59       | 1029,9            | 23,7           | 560,8                  | 1030,2          |
+| 2–3 min | 58  | 1021,3     | 33,2    | 1100,2          | 1021,9   | 58       | 1021,6            | 26,3           | 694,2                  | 1021,9          |
+| 3–4 min | 59  | 1020,6     | 43,8    | 1916,0          | 1021,6   | 59       | 1020,5            | 38,3           | 1467,5                 | 1021,2          |
+| 4–5 min | 58  | 1006,0     | 32,9    | 1080,1          | 1006,5   | 57       | 1005,4            | 25,2           | 632,8                  | 1005,7          |
 
 ### Análise
 
@@ -139,10 +139,10 @@ A seleção foi aplicada ao RR original e, para comparação, ao RR filtrado pel
 
 ### Resultados
 
-| Série | M<sub>RR</sub> (ms) | σ (ms) | Faixa (ms) | Selecionados | Removidos | Média após (ms) | σ após (ms) |
-|---|---|---|---|---|---|---|---|
-| RR original | 1021,0 | 46,0 | 929,0 a 1113,1 | 283 | 9 | 1020,8 | 35,0 |
-| RR filtrado | 1021,0 | 33,1 | 954,8 a 1087,2 | 278 | 12 | 1020,7 | 27,6 |
+| Série       | M<sub>RR</sub> (ms) | σ (ms) | Faixa (ms)     | Selecionados | Removidos | Média após (ms) | σ após (ms) |
+| ----------- | ------------------- | ------ | -------------- | ------------ | --------- | --------------- | ----------- |
+| RR original | 1021,0              | 46,0   | 929,0 a 1113,1 | 283          | 9         | 1020,8          | 35,0        |
+| RR filtrado | 1021,0              | 33,1   | 954,8 a 1087,2 | 278          | 12        | 1020,7          | 27,6        |
 
 No RR original foram removidos os dois intervalos da extrassístole (705,3 e 1294,7 ms, perto de 0:35), seis intervalos normais logo após ela (900,0 e 899,7 ms, e quatro entre 1120,2 e 1168,3 ms, entre 0:37 e 0:45) e um intervalo de 914,0 ms perto de 3:04. No RR filtrado, os removidos se concentram no trecho da extrassístole e nos vales e picos lentos perto de 3:04, 3:58 e 4:26.
 
@@ -180,28 +180,28 @@ O número de pedaços determina a confiabilidade de cada barra do espectro. Como
 
 A demonstração com ruído branco resultou em média de 0,48 e desvio entre barras de 0,47 no periodograma, contra média de 0,49 e desvio de 0,17 no Welch com 8 pedaços, uma redução de 2,7 vezes, próxima de √8 ≈ 2,8.
 
-No periodograma, a área do espectro coincidiu com a variância das séries reamostradas: 1913,2 ms² no original e 1702,8 ms² no selecionado. Ambas apresentam um pico respiratório em cerca de 0,23 Hz (aproximadamente 14 respirações por minuto), oscilações em torno de 0,1 Hz na faixa LF e grande potência em VLF, perto de 0,01 Hz.
+No periodograma, a área do espectro coincidiu com a variância das séries reamostradas: 1913,2 ms² no original e 1702,8 ms² no selecionado. Ambas apresentam um pico em cerca de 0,23 Hz, dentro da faixa HF. Essa frequência é compatível com uma modulação respiratória de aproximadamente 14 ciclos por minuto, mas, como a respiração não foi medida, o espectro sozinho não confirma que essa seja a origem do pico. Também há oscilações em torno de 0,1 Hz na faixa LF e grande potência em VLF, perto de 0,01 Hz.
 
-| Método | Série | LF (ms²) | HF (ms²) | LF/HF |
-|---|---|---|---|---|
-| Periodograma | Original | 403,4 | 702,9 | 0,57 |
-| Periodograma | Selecionado | 613,0 | 375,2 | 1,63 |
-| Welch 128 s | Original | 395,5 | 593,5 | 0,67 |
-| Welch 128 s | Selecionado | 586,6 | 355,7 | 1,65 |
-| AR, p = 24 | Original | 394,5 | 704,3 | 0,56 |
-| AR, p = 24 | Selecionado | 594,4 | 363,5 | 1,64 |
+| Método       | Série       | LF (ms²) | HF (ms²) | LF/HF |
+| ------------ | ----------- | -------- | -------- | ----- |
+| Periodograma | Original    | 403,4    | 702,9    | 0,57  |
+| Periodograma | Selecionado | 613,0    | 375,2    | 1,63  |
+| Welch 128 s  | Original    | 395,5    | 593,5    | 0,67  |
+| Welch 128 s  | Selecionado | 586,6    | 355,7    | 1,65  |
+| AR, p = 24   | Original    | 394,5    | 704,3    | 0,56  |
+| AR, p = 24   | Selecionado | 594,4    | 363,5    | 1,64  |
 
 O menor AIC ocorreu na ordem 24 para a série selecionada e na ordem 12 para o RR original. A ordem 24 foi adotada para ambas, por uniformidade. O AIC foi calculado sobre o sinal reamostrado a 4 Hz, em que amostras vizinhas são produzidas pela spline e são fortemente correlacionadas; o número efetivo de observações independentes é bem menor que 1189, o que tende a favorecer ordens mais altas. A ordem escolhida deve, portanto, ser vista como indicativa, e foi confirmada pela inspeção dos espectros para diferentes ordens. As áreas dos espectros AR (1924,5 e 1719,7 ms²) diferiram menos de 1% das variâncias das séries.
 
 ### Análise
 
-**Original × selecionado.** A extrassístole, isolada no tacograma, comporta-se como um impulso, cujo espectro é plano. No RR original ela cria um patamar de potência espalhado por todas as frequências, visível na escala logarítmica. A interpolação acentua o efeito, porque a spline oscila antes e depois do salto brusco (sobressinal). Com isso, a potência em HF do RR original fica cerca de 67% a 94% maior que a do selecionado, e a razão LF/HF cai para 0,56 a 0,67. A seleção do item f reduz esse patamar.
+**Original × selecionado.** A extrassístole produz no tacograma um par localizado de intervalos, um curto e outro longo. Essa perturbação abrupta distribui energia por várias frequências e eleva o patamar espectral do RR original, visível na escala logarítmica. A interpolação acentua o efeito, porque a spline oscila antes e depois do salto brusco (sobressinal). Com isso, a potência em HF do RR original fica cerca de 67% a 94% maior que a do selecionado, e a razão LF/HF cai para 0,56 a 0,67. A seleção do item f reduz esse patamar.
 
 **Efeito da seleção e da interpolação.** A potência em LF do selecionado ficou maior que a do original, embora sua variância (1702,8 ms²) seja menor. A causa está no trecho da turbulência pós-extrassístole: a seleção removeu os intervalos do topo da turbulência, mas manteve um intervalo de 1111 ms em 0:40. Ao preencher a lacuna de cerca de 6 s até o intervalo seguinte, a spline cúbica ultrapassou os pontos vizinhos e criou uma elevação de cerca de 1220 ms, maior que qualquer intervalo real do registro. Essa oscilação fictícia, lenta, acrescenta potência em LF e eleva a razão LF/HF para cerca de 1,65.
 
 **Periodograma, Welch e AR.** O periodograma tem a melhor resolução, mas é serrilhado: barras vizinhas variam de até uma ordem de grandeza, e o intervalo de confiança de cada barra é muito largo. Esse serrilhado é ruído da estimativa, como mostra a demonstração com ruído branco, em que picos falsos de até sete vezes o valor verdadeiro aparecem num espectro que deveria ser plano. O Welch reduz esse ruído pela promediação. Os pedaços de 128 s preservam cerca de cinco ciclos na menor frequência de LF e produzem resultados de LF/HF próximos aos do periodograma (1,65 contra 1,63 para a série selecionada; 0,67 contra 0,57 para a original).
 
-O modelo AR usa o registro inteiro de uma vez e ainda assim produz uma curva lisa, pois todo o espectro depende de poucos coeficientes, o que o torna atrativo para registros curtos. Em contrapartida, ele depende da ordem: com p = 8 o pico respiratório se alarga e a faixa LF perde estrutura, enquanto com p = 64 surgem picos espúrios; a ordem também desloca levemente a posição do pico respiratório. No RR original, o modelo tentou representar o impulso da extrassístole com os mesmos polos e deformou o pico respiratório, que ficou mais baixo e mais largo, enquanto o Welch preservou a forma do pico e somou o patamar de potência. Por fazer menos suposições sobre o sinal e ter resolução e incerteza conhecidas, o Welch com pedaços de 128 s foi adotado como estimador principal, e o AR como verificação independente.
+O modelo AR usa o registro inteiro de uma vez e ainda assim produz uma curva lisa, pois todo o espectro depende de poucos coeficientes, o que o torna atrativo para registros curtos. Em contrapartida, ele depende da ordem: com p = 8 o pico em 0,23 Hz se alarga e a faixa LF perde estrutura, enquanto com p = 64 surgem picos espúrios; a ordem também desloca levemente a posição desse pico. No RR original, o modelo tentou representar a perturbação abrupta da extrassístole com os mesmos polos e deformou o pico em 0,23 Hz, que ficou mais baixo e mais largo, enquanto o Welch preservou sua forma e somou o patamar de potência. Por fazer menos suposições sobre o sinal e ter resolução e incerteza conhecidas, o Welch com pedaços de 128 s foi adotado como estimador principal, e o AR como verificação independente.
 
 ![Tacograma reamostrado a 4 Hz e trecho ampliado em torno da extrassístole](item_g/RR_reamostrado_4Hz.png)
 
