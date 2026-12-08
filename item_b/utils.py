@@ -1,5 +1,6 @@
 """Detecção, alinhamento e promediação de complexos PQRST."""
 
+from graficos import salvar_grafico
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -259,7 +260,7 @@ def plotar_complexo_medio(tempo_relativo, sinal_medio, canais, quantidade_inclui
         "Complexo PQRST promediado "
         f"({quantidade_incluida} incluídos; {quantidade_rejeitada} rejeitados)"
     )
-    fig.savefig(arquivo, dpi=220)
+    salvar_grafico(fig, arquivo, dpi=220)
     plt.close(fig)
 
 
@@ -280,7 +281,7 @@ def plotar_vetores_magnitude(tempo_relativo, vetores_magnitude, arquivo):
     eixo.set_title("Vetor magnitude médio dos complexos aceitos")
     eixo.grid(True, alpha=0.3)
     eixo.legend()
-    fig.savefig(arquivo, dpi=220)
+    salvar_grafico(fig, arquivo, dpi=220)
     plt.close(fig)
 
 

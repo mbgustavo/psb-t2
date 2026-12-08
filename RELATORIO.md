@@ -215,6 +215,32 @@ O modelo AR usa o registro inteiro de uma vez e ainda assim produz uma curva lis
 
 ![Efeito da ordem do modelo AR e critério de Akaike](item_g/ordem_ar_aic.png)
 
+## Interface gráfica
+
+### Metodologia
+
+Foi criada uma interface web local com módulos da biblioteca padrão do Python: servidor HTTP, threads, serialização JSON e abertura do navegador. A página organiza os resultados por item, mostra o enunciado de cada operação, exibe tabelas CSV como tabelas HTML paginadas e aceita arquivos ECG tabulados em TXT ou CSV. Os controles de configuração são preenchidos a partir dos valores padrão do processamento, que também podem ser alterados antes da execução. A configuração cobre frequência de interpolação e janela do gráfico, janelas de batimento, filtro e critérios de detecção de picos R, correlação mínima, cortes do vetor magnitude, janela de ruído do complexo médio, média móvel, limite de seleção RR, reamostragem, duração de segmentos Welch e ordens dos modelos AR. O processamento completo é iniciado em um processo separado; uma thread lê sua saída sem bloquear o servidor. Os gráficos são gravados em PNG nas pastas dos itens. Para visualização na página, cada figura também é exportada como SVG vetorial temporário fora do repositório, com controles de ampliação, redução, ajuste à tela e deslocamento por arraste, habilitado após ampliar e limitado às bordas visíveis do gráfico. O servidor escuta somente na máquina local, escolhe uma porta disponível e serve apenas os arquivos de resultado listados.
+
+### Resultados e análise
+
+A interface oferece um ponto de entrada visual para executar a análise completa, escolher o sinal de entrada, consultar os enunciados e examinar os resultados produzidos. Tabelas grandes são apresentadas em páginas de 100 linhas.
+
+### Capturas da interface
+
+As capturas mostram a configuração de parâmetros, os gráficos e tabelas abertos na página. As duas visualizações do vetor magnitude comparam os cortes passa-altas padrão de 25, 40 e 80 Hz com a configuração alternativa de 30, 50 e 80 Hz; os dois gráficos foram calculados com o mesmo registro e os mesmos batimentos aceitos. A captura da configuração exibe outros campos alterados como exemplo de ajustes disponíveis.
+
+![Interface](capturas/interface/inicio.png)
+
+![Vetor magnitude com cortes de 25, 40 e 80 Hz](capturas/interface/02_comparacao_cortes.png)
+
+![Vetor magnitude com cortes alternativos de 30, 50 e 80 Hz](capturas/interface/06_comparacao_cortes_alternativos.png)
+
+![Espectro AR na interface](capturas/interface/03_grafico_espectros.png)
+
+![Tabela de potências espectrais](capturas/interface/05_tabela_potencias.png)
+
+![Amostras descartadas do RR selecionado](capturas/interface/rr_zoom.png)
+
 ## Documentação do repositório
 
 Foi criado um documento complementar, referenciado na descrição do projeto, que lista para cada item as funções de bibliotecas utilizadas e descreve brevemente as funções implementadas. O relatório mantém a descrição da metodologia em prosa, independente do código.

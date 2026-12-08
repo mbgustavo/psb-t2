@@ -1,6 +1,8 @@
 """Processamento do sinal de ECG para o trabalho."""
 
 from pathlib import Path
+import json
+import sys
 
 import numpy as np
 import pandas as pd
@@ -11,11 +13,18 @@ from item_d import utils as utils_d
 from item_e import utils as utils_e
 from item_f import utils as utils_f
 from item_g import utils as utils_g
+from configuracao import PARAMETROS_PADRAO, validar_parametros
+
+
+parametros = PARAMETROS_PADRAO.copy()
+if len(sys.argv) > 1:
+    with Path(sys.argv[1]).open(encoding="utf-8") as arquivo_configuracao:
+        parametros = validar_parametros(json.load(arquivo_configuracao))
 
 # Item a do trabalho: interpolar o sinal de ECG de 1000 para 4000 amostras/s e plotar o gráfico.
-arquivo_entrada = "ECG_XYZ.txt(fs=1000Hz)"
+arquivo_entrada = parametros["arquivo_entrada"]
 arquivo_saida = "item_a/ECG_XYZ_4000Hz.csv"
-frequencia_nova = 4000  # amostras por segundo
+frequencia_nova = int(parametros["frequencia_nova"])  # amostras por segundo
 
 dados = pd.read_csv(arquivo_entrada, sep="\t")
 dados_interpolados = utils_a.interpolar_dados(dados, arquivo_entrada, frequencia_nova)
@@ -23,8 +32,8 @@ dados_interpolados.to_csv(arquivo_saida, index=False)
 print(f"Sinal interpolado salvo em: {arquivo_saida}")
 
 arquivo_grafico = "item_a/ECG_03-00_a_03-10.png"
-inicio_grafico = 180  # segundos (3:00)
-fim_grafico = 190  # segundos (3:10)
+inicio_grafico = float(parametros["inicio_grafico"])  # segundos (3:00)
+fim_grafico = float(parametros["fim_grafico"])  # segundos (3:10)
 utils_a.plotar_sinal_ecg(
     inicio_grafico,
     fim_grafico,
@@ -39,16 +48,24 @@ diretorio_item_b = Path("item_b")
 diretorio_item_b.mkdir(parents=True, exist_ok=True)
 canais_item_b = utils_b.obter_canais_ecg(dados_interpolados)
 sinais_item_b = dados_interpolados[canais_item_b].to_numpy(dtype=float)
-picos_detectados = utils_b.detectar_picos_r(sinais_item_b[:, 1], frequencia_nova)
-amostras_antes = int(round(0.25 * frequencia_nova))
-amostras_depois = int(round(0.55 * frequencia_nova))
+picos_detectados = utils_b.detectar_picos_r(
+    sinais_item_b[:, 1], frequencia_nova,
+    frequencia_inferior=float(parametros["frequencia_pico_inferior"]),
+    frequencia_superior=float(parametros["frequencia_pico_superior"]),
+    intervalo_minimo=float(parametros["intervalo_minimo_picos_s"]),
+    fator_proeminencia=float(parametros["fator_proeminencia"]),
+)
+amostras_antes = int(round(float(parametros["janela_antes_s"]) * frequencia_nova))
+amostras_depois = int(round(float(parametros["janela_depois_s"]) * frequencia_nova))
 janelas, picos_validos, rejeitados_borda = utils_b.extrair_janelas(
     sinais_item_b,
     picos_detectados,
     amostras_antes,
     amostras_depois,
 )
-mascara_aceitos = utils_b.selecionar_batimentos(janelas)
+mascara_aceitos = utils_b.selecionar_batimentos(
+    janelas, limite_correlacao=float(parametros["limite_correlacao"])
+)
 batimentos_aceitos = janelas[mascara_aceitos]
 picos_aceitos = picos_validos[mascara_aceitos]
 if len(batimentos_aceitos) == 0:
@@ -57,7 +74,10 @@ if len(batimentos_aceitos) == 0:
 sinal_medio = np.mean(batimentos_aceitos, axis=0)
 ruido_residual = utils_b.calcular_ruido_residual(batimentos_aceitos, sinal_medio)
 tempo_relativo = np.arange(-amostras_antes, amostras_depois + 1) / frequencia_nova
-frequencias_corte_magnitude = (25, 40, 80)
+frequencias_corte_magnitude = tuple(
+    int(v) if float(v).is_integer() else float(v)
+    for v in parametros["frequencias_corte_magnitude"]
+)
 vetores_magnitude = utils_b.calcular_vetores_magnitude(
     sinais_item_b,
     picos_aceitos,
@@ -167,8 +187,8 @@ medidas_complexo_medio = utils_d.medir_intervalos_no_complexo_medio(
     canais_item_b,
     frequencia_nova,
     amostras_antes,
-    inicio_janela_ruido_ms=250,
-    fim_janela_ruido_ms=200,
+    inicio_janela_ruido_ms=float(parametros["inicio_janela_ruido_ms"]),
+    fim_janela_ruido_ms=float(parametros["fim_janela_ruido_ms"]),
 )
 rr_medio_ms = np.mean(np.diff(picos_detectados)) * 1000 / frequencia_nova
 qtcs_complexo_medio = utils_d.calcular_qtc(
@@ -193,7 +213,7 @@ print(
 # nos 5 minutos e em janelas de 1 minuto, com o atraso do filtro corrigido.
 diretorio_item_e = Path("item_e")
 diretorio_item_e.mkdir(parents=True, exist_ok=True)
-quantidade_termos_media_movel = 3
+quantidade_termos_media_movel = int(parametros["quantidade_termos_media_movel"])
 tempos_rr = intervalos_rr["TempoMedio_s"].to_numpy()
 valores_rr = intervalos_rr["IntervaloRR_ms"].to_numpy()
 rr_filtrado, tempos_rr_filtrado, tempos_rr_filtrado_sem_correcao = (
@@ -227,7 +247,7 @@ print(
 # calculados nos 5 minutos, para o RR original e para o filtrado do item e.
 diretorio_item_f = Path("item_f")
 diretorio_item_f.mkdir(parents=True, exist_ok=True)
-quantidade_desvios = 2
+quantidade_desvios = float(parametros["quantidade_desvios"])
 series_item_f = {
     "original": (tempos_rr, valores_rr),
     "filtrado": (tempos_rr_filtrado, rr_filtrado),
@@ -253,11 +273,11 @@ print(
 # Item g: comparar os espectros do RR original e do selecionado no item f.
 diretorio_item_g = Path("item_g")
 diretorio_item_g.mkdir(parents=True, exist_ok=True)
-frequencia_tacograma = 4.0  # Hz
-duracao_pedaco_welch = 128  # s; ~2 min é o mínimo prático para a faixa LF
-duracao_pedaco_demonstracao = 64  # s; só para a demonstração com ruído branco
-ordem_ar = 24  # menor AIC entre as ordens testadas
-ordens_testadas_ar = [8, 12, 16, 20, 24, 32, 48, 64]
+frequencia_tacograma = float(parametros["frequencia_tacograma"])  # Hz
+duracao_pedaco_welch = int(parametros["duracao_pedaco_welch"])  # s
+duracao_pedaco_demonstracao = int(parametros["duracao_pedaco_demonstracao"])  # s
+ordem_ar = int(parametros["ordem_ar"])
+ordens_testadas_ar = [int(v) for v in parametros["ordens_testadas_ar"]]
 
 series_item_g = {
     "original": (tempos_rr, valores_rr),
@@ -345,7 +365,7 @@ demonstracao_ruido = utils_g.plotar_demonstracao_ruido_branco(
 utils_g.plotar_ordem_ar(
     rr_reamostrado["selecionado"],
     frequencia_tacograma,
-    [8, 16, ordem_ar, 64],
+    [int(v) for v in parametros["ordens_exemplo_ar"]],
     espectros_periodograma["selecionado"],
     ordens_testadas_ar,
     aic_por_serie,

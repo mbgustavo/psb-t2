@@ -1,5 +1,6 @@
 """Seleção dos intervalos RR dentro da faixa média ± 2 desvios-padrão."""
 
+from graficos import salvar_grafico
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -105,5 +106,5 @@ def plotar_selecao(series, mascaras, resumo, quantidade_desvios, arquivo):
     eixos[-1].xaxis.set_major_formatter(FuncFormatter(formatar_minutos_segundos))
     eixos[-1].xaxis.set_major_locator(MultipleLocator(30))
     fig.suptitle(f"Seleção dos intervalos RR na faixa M ± {quantidade_desvios}σ")
-    fig.savefig(arquivo, dpi=220)
+    salvar_grafico(fig, arquivo, dpi=220)
     plt.close(fig)

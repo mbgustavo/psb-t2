@@ -1,5 +1,6 @@
 """Reamostragem do tacograma e estimação espectral (periodograma, Welch e AR)."""
 
+from graficos import salvar_grafico
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -249,7 +250,7 @@ def plotar_reamostragem(tempos_uniformes, reamostradas, series, removidos, arqui
         eixo.set_ylabel("Intervalo RR (ms)")
         eixo.xaxis.set_major_formatter(FuncFormatter(formatar_minutos_segundos))
         eixo.grid(True, alpha=0.3)
-    fig.savefig(arquivo, dpi=220)
+    salvar_grafico(fig, arquivo, dpi=220)
     plt.close(fig)
 
 
@@ -280,7 +281,7 @@ def plotar_espectros(espectros, titulo, arquivo, espectros_fundo=None, limite_fr
     eixos[1].set_xlabel("Frequência (Hz)")
     eixos[1].set_xlim(0, limite_frequencia)
     eixos[1].set_ylim(1e-1, None)
-    fig.savefig(arquivo, dpi=220)
+    salvar_grafico(fig, arquivo, dpi=220)
     plt.close(fig)
 
 
@@ -319,7 +320,7 @@ def plotar_demonstracao_ruido_branco(quantidade_amostras, frequencia_amostragem,
     eixo.set_ylabel("PSD (1/Hz)")
     eixo.legend(loc="upper right", fontsize=8)
     eixo.grid(True, alpha=0.3)
-    fig.savefig(arquivo, dpi=220)
+    salvar_grafico(fig, arquivo, dpi=220)
     plt.close(fig)
     return {
         "Periodograma": (np.mean(dens_per[1:-1]), np.std(dens_per[1:-1])),
@@ -367,5 +368,5 @@ def plotar_ordem_ar(sinal, frequencia_amostragem, ordens_exemplo, espectro_perio
     eixos[1].legend(fontsize=8)
     for eixo in eixos:
         eixo.grid(True, alpha=0.3)
-    fig.savefig(arquivo, dpi=220)
+    salvar_grafico(fig, arquivo, dpi=220)
     plt.close(fig)

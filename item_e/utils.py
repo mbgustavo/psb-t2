@@ -1,5 +1,6 @@
 """Filtragem por média móvel e estatísticas da série de intervalos RR."""
 
+from graficos import salvar_grafico
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -201,5 +202,5 @@ def plotar_rr_filtrado(
     eixos[2].set_ylabel("Ganho")
     for eixo in eixos:
         eixo.grid(True, alpha=0.3)
-    fig.savefig(arquivo, dpi=220)
+    salvar_grafico(fig, arquivo, dpi=220)
     plt.close(fig)

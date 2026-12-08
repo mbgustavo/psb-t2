@@ -1,5 +1,6 @@
 """Cálculo e visualização dos intervalos RR consecutivos."""
 
+from graficos import salvar_grafico
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -69,5 +70,5 @@ def plotar_intervalos_rr(intervalos_rr, arquivo):
     eixo.set_title("Intervalos RR consecutivos")
     eixo.xaxis.set_major_formatter(FuncFormatter(formatar_minutos_segundos))
     eixo.grid(True, alpha=0.3)
-    fig.savefig(arquivo, dpi=220)
+    salvar_grafico(fig, arquivo, dpi=220)
     plt.close(fig)

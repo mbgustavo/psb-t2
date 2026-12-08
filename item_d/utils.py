@@ -1,5 +1,6 @@
 """Delineação dos intervalos QT e da duração do QRS em ECGs."""
 
+from graficos import salvar_grafico
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -357,7 +358,7 @@ def _plotar_etapas_limites_qrs(
     eixos[2].grid(True, alpha=0.3)
 
     figura.suptitle("Etapas da detecção dos limites QRS")
-    figura.savefig(arquivo, dpi=220)
+    salvar_grafico(figura, arquivo, dpi=220)
     plt.close(figura)
 
 
@@ -739,7 +740,7 @@ def _plotar_etapas_fim_onda_t(
     eixos[2].grid(True, alpha=0.3)
 
     figura.suptitle("Etapas da detecção do fim da onda T")
-    figura.savefig(arquivo, dpi=220)
+    salvar_grafico(figura, arquivo, dpi=220)
     plt.close(figura)
 
 
@@ -961,5 +962,5 @@ def plotar_qt_por_tempo(medidas, arquivo):
         eixo.legend()
     eixos[-1].set_xlabel("Batimento")
     fig.suptitle("Intervalos QT e QTc de Bazett por batimento")
-    fig.savefig(arquivo, dpi=220)
+    salvar_grafico(fig, arquivo, dpi=220)
     plt.close(fig)

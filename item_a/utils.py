@@ -1,4 +1,5 @@
 
+from graficos import salvar_grafico
 import matplotlib.pyplot as plt
 import pandas as pd
 import numpy as np
@@ -101,6 +102,6 @@ def plotar_sinal_ecg(
         f"{int(tempo_inicio % 60):02d}–{int(tempo_fim // 60)}:"
         f"{int(tempo_fim % 60):02d} ({frequencia} amostras/s)"
     )
-    fig.savefig(arquivo, format="png", dpi=220)
+    salvar_grafico(fig, arquivo, dpi=220)
     plt.close(fig)
     print(f"Gráfico PNG salvo em: {arquivo}")

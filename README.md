@@ -16,7 +16,7 @@ Este repositório contém o trabalho cujos enunciados estão no arquivo **`PDS_H
 
 ## Interface gráfica
 
-Como etapa futura, o projeto deverá possuir uma interface gráfica para facilitar a interação com as funcionalidades do trabalho.
+Execute `python interface.py` para abrir a interface local no navegador. Ela permite selecionar um arquivo ECG tabulado (`.txt` ou `.csv`), executar os itens a–g, acompanhar a execução, visualizar gráficos SVG e tabelas HTML paginadas na página, consultar o enunciado de cada item e ajustar os parâmetros do processamento. Nos gráficos, amplie primeiro pelos botões ou pela roda do mouse e então arraste para mover. O arraste fica limitado às bordas do gráfico, e “Ajustar à tela” restaura a visualização inicial. Os controles são preenchidos com os valores padrão usados pelo projeto; os arquivos enviados pela interface ficam na pasta local ignorada pelo Git. Os gráficos continuam salvos em PNG nas pastas dos itens; cópias SVG vetoriais são temporárias e ficam fora do repositório. O arquivo de entrada deve conter as colunas `SamplingInterval`, `ChXGain5000`, `ChYGain5000` e `ChZGain5000`, separadas por tabulação. Também é possível executar `python main.py` pela linha de comando com os valores padrão.
 
 ## Configuração e execução
 
@@ -26,7 +26,9 @@ Crie e ative um ambiente virtual, instale as dependências e execute o código p
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python main.py
+python interface.py
 ```
+
+Para executar sem a interface gráfica, use `python main.py`. Encerre o servidor local da interface com `Ctrl+C` no terminal.
 
 Os arquivos de saída são gravados na pasta do item correspondente.
